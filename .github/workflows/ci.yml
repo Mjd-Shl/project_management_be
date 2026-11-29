@@ -28,7 +28,11 @@ jobs:
           --health-retries 10
 
     env:
+      NODE_ENV: test
+      PORT: 3000
       DATABASE_URL: postgresql://project_dev:ci_only@127.0.0.1:5432/project_management
+      CORS_ORIGIN: http://localhost:5173
+      LOG_LEVEL: info
 
     steps:
       - uses: actions/checkout@v4

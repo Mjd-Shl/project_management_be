@@ -1,15 +1,13 @@
-import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
+import { env } from "../config/env";
 
-const connectionString = process.env.DATABASE_URL;
+const adapter = new PrismaPg({
+  connectionString: env.DATABASE_URL,
+  connectionTimeoutMillis: 3000,
+});
 
-if (!connectionString) {
-  throw new Error("DATABASE_URL is missing");
-}
-
-const adapter = new PrismaPg({ connectionString });
-const prisma = new PrismaClient({ adapter });
+export const prisma = new PrismaClient({ adapter });
 
 export async function checkDatabase(): Promise<void> {
   await prisma.$queryRaw`SELECT 1`;
