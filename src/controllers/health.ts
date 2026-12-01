@@ -5,7 +5,7 @@ import type { healthQuerySchema } from "../validators/health";
 
 type HealthQuery = z.infer<typeof healthQuerySchema>;
 
-export async function getHealth(_req: Request, res: Response) {
+export async function getHealth(req: Request, res: Response) {
   const { detail } = res.locals.validated as HealthQuery;
   const start = performance.now();
 
@@ -19,7 +19,9 @@ export async function getHealth(_req: Request, res: Response) {
       database: "up",
       ...(detail === "full" ? { responseTimeMs } : {}),
     });
-  } catch {
+  } catch (err) {
+    req.log.warn({ err }, "Database health check failed");
+
     res.status(503).json({
       status: "error",
       database: "down",
