@@ -1,0 +1,3285 @@
+
+openapi: 3.1.0
+
+info:
+  title: Task Management API
+  description: API documentation for our Task Management System
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local development server
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      summary: Login a user
+      description: Authenticate a user using email and password
+      operationId: loginUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: karine@example.com
+                password:
+                  type: string
+                  format: password
+                  example: MyPassword123
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Set-Cookie:
+              description: Sets the HttpOnly refresh token cookie
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                data:
+                  accessToken: example-access-token
+                  user:
+                    id: cmhuser123
+                    name: Karine
+                    email: karine@example.com
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/register:
+    post:
+      summary: Register a new user
+      description: Create a new user account using a name, email, and password.
+      operationId: registerUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+              properties:
+                name:
+                  type: string
+                  example: Karine
+                email:
+                  type: string
+                  format: email
+                  example: karine@example.com
+                password:
+                  type: string
+                  format: password
+                  example: MyPassword123
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+              example:
+                data:
+                  id: cmhuser123
+                  name: Karine
+                  email: karine@example.com
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /auth/refresh:
+     post:
+       summary: Refreshes the access token using the refresh token stored in an HttpOnly cookie
+       description: generate a new access token using the refresh token stored in an HttpOnly cookie
+       operationId: refreshAccessToken
+       security:
+         - cookieAuth: []
+       responses:
+         '200':
+           description: Access token refreshed successfully
+           content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - accessToken
+                    properties:
+                       accessToken:
+                         type: string
+                         example: new-access-token
+              example:
+                data:
+                  accessToken: new-access-token
+         '401':
+           $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      summary: Logout user
+      description: Logs out the authenticated user and clears the refresh token cookie
+      operationId: logoutUser
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: user logged out successfully
+          headers:
+            Set-Cookie:
+              description: Clears the refresh token cookie
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - message
+                    properties:
+                      message:
+                         type: string
+                         example: logged out successfully
+              example:
+                data:
+                 message: Logged out successfully
+        '401':
+           $ref: '#/components/responses/Unauthorized'
+
+  /auth/forgot-password:
+    post:
+      summary: Request a password reset
+      description: Allows a user to request a password reset email by providing their registered email address. If an account exists, the backend sends an email containing a password reset link. The response does not reveal whether the email address is registered.
+      operationId: forgotPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: karine@example.com
+
+      responses:
+        '200':
+          description: Password reset request processed successfully. The response does not reveal whether the email address exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - message
+                    properties:
+                      message:
+                         type: string
+                         example: If an account exists, a password reset email has been sent
+              example:
+                data:
+                 message: If an account exists, a password reset email has been sent
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/reset-password:
+    post:
+      summary: Reset user password
+      description: Reset the user's password using the token received by email.
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - newPassword
+              properties:
+                token:
+                  type: string
+                  example: reset-token-example
+                newPassword:
+                  type: string
+                  format: password
+                  example: NewPassword123
+
+      responses:
+        '200':
+          description: password has been reset successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                      - message
+                    properties:
+                      message:
+                         type: string
+                         example: Password has been reset successfully.
+              example:
+                data:
+                 message: Password has been reset successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /me:
+    get:
+      summary: Get current user
+      description: Retrieve the profile information of the currently authenticated user using their access token
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: User profile retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+              example:
+                data:
+                  id: cmhuser123
+                  name: karine
+                  email: karine@example.com
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /workspaces:
+    post:
+      summary: Create a workspace
+      operationId: createWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkspaceRequest'
+            example:
+              name: Software Development Team
+      responses:
+        '201':
+          description: Workspace created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                 - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Workspace'
+              example:
+                data:
+                  id: cmhworkspace123
+                  name: Software Development Team
+                  slug: software-development-team
+                  ownerId: cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    get:
+      summary: List the current user's workspaces
+      operationId: listWorkspaces
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Workspaces retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                 - data
+                 - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Workspace'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhworkspace123
+                    name: Software Development Team
+                    slug: software-development-team
+                    ownerId: cmhuser123
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /workspaces/{workspaceId}:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: cmhworkspace123
+    get:
+      summary: Get a workspace
+      operationId: getWorkspace
+      responses:
+        '200':
+          description: Workspace retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Workspace'
+              example:
+                data:
+                  id: cmhworkspace123
+                  name: Software Development Team
+                  ownerId: cmhuser123
+                  slug: software-development-team
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      summary: Update a workspace
+      operationId: updateWorkspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkspaceRequest'
+            example:
+              name: Product Development Team
+      responses:
+        '200':
+          description: Workspace updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                 - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Workspace'
+              example:
+                data:
+                  id: cmhworkspace123
+                  name: Product Development Team
+                  ownerId: cmhuser123
+                  slug: product-development-team
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workspaces/{workspaceId}/members:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: cmhworkspace123
+    get:
+      summary: List workspace members
+      operationId: listWorkspaceMembers
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Workspace members retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                 - data
+                 - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkspaceMember'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhmember123
+                    user:
+                      id: cmhuser123
+                      name: Karine
+                      email: karine@example.com
+                    role: OWNER
+                    joinedAt: '2026-11-27T10:00:00Z'
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workspaces/{workspaceId}/members/{memberId}:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Update a workspace member's role
+      operationId: updateWorkspaceMemberRole
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+            example:
+              role: ADMIN
+      responses:
+        '200':
+          description: Member role updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WorkspaceMember'
+              example:
+                data:
+                  id: cmhmember123
+                  user:
+                    id: cmhuser456
+                    name: Ali
+                    email: ali@example.com
+                  role: ADMIN
+                  joinedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Remove a member from a workspace
+      operationId: removeWorkspaceMember
+      responses:
+        '200':
+          description: Member removed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Member removed successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /workspaces/{workspaceId}/invitations:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List workspace invitations
+      operationId: listWorkspaceInvitations
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Invitations retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Invitation'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhinvitation123
+                    email: ali@example.com
+                    role: MEMBER
+                    status: PENDING
+                    createdAt: '2026-11-27T10:00:00Z'
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Invite a member to a workspace
+      operationId: inviteWorkspaceMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvitationRequest'
+            example:
+              email: ali@example.com
+              role: MEMBER
+      responses:
+        '201':
+          description: Invitation created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invitation'
+              example:
+                data:
+                  id: cmhinvitation123
+                  email: ali@example.com
+                  role: MEMBER
+                  status: PENDING
+                  createdAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /workspaces/{workspaceId}/invitations/{invitationId}/resend:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Resend a workspace invitation
+      operationId: resendWorkspaceInvitation
+      responses:
+        '200':
+          description: Invitation resent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invitation'
+              example:
+                data:
+                  id: cmhinvitation123
+                  email: ali@example.com
+                  role: MEMBER
+                  status: PENDING
+                  createdAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /workspaces/{workspaceId}/invitations/{invitationId}:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      summary: Cancel a workspace invitation
+      operationId: cancelWorkspaceInvitation
+      responses:
+        '200':
+          description: Invitation cancelled successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Invitation cancelled successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /invitations/accept:
+    post:
+      summary: Accept a workspace invitation
+      description: >
+        Allows an authenticated user to accept a workspace invitation.
+        The authenticated user's email must match the email address
+        associated with the invitation.
+      operationId: acceptWorkspaceInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  example: invitation-token-example
+            example:
+              token: invitation-token-example
+      responses:
+        '200':
+          description: Invitation accepted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WorkspaceMember'
+              example:
+                data:
+                  id: cmhmember123
+                  user:
+                    id: cmhuser456
+                    name: Ali
+                    email: ali@example.com
+                  role: MEMBER
+                  joinedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{workspaceId}/labels:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: cmhworkspace123
+
+    get:
+      summary: List workspace labels
+      operationId: listWorkspaceLabels
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Workspace labels retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Label'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhlabel123
+                    workspaceId: cmhworkspace123
+                    name: Bug
+                    color: '#FF0000'
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Create a workspace label
+      operationId: createWorkspaceLabel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLabelRequest'
+            example:
+              name: Bug
+              color: '#FF0000'
+      responses:
+        '201':
+          description: Workspace label created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Label'
+              example:
+                data:
+                  id: cmhlabel123
+                  workspaceId: cmhworkspace123
+                  name: Bug
+                  color: '#FF0000'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{workspaceId}/projects:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List workspace projects
+      operationId: listWorkspaceProjects
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Filter projects by archived status (true for archived, false for active)
+          example: false
+      responses:
+        '200':
+          description: Projects retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhproject123
+                    workspaceId: cmhworkspace123
+                    name: Website Redesign
+                    key: WEB
+                    color: '#FF5733'
+                    description: Redesign the company website
+                    archivedAt: null
+                    createdById: cmhuser123
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Create a project
+      operationId: createProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+            example:
+              name: Website Redesign
+              key: WEB
+              color: '#FF5733'
+              description: Redesign the company website
+      responses:
+        '201':
+          description: Project created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+              example:
+                data:
+                  id: cmhproject123
+                  workspaceId: cmhworkspace123
+                  name: Website Redesign
+                  key: WEB
+                  description: Redesign the company website
+                  color: '#FF5733'
+                  archivedAt: null
+                  createdById: cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /projects/{projectId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get a project
+      operationId: getProject
+      responses:
+        '200':
+          description: Project retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+              example:
+                data:
+                  id: cmhproject123
+                  workspaceId: cmhworkspace123
+                  name: Website Redesign
+                  key: WEB
+                  description: Redesign the company website
+                  color: '#FF5733'
+                  archivedAt: null
+                  createdById: cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      summary: Update a project
+      operationId: updateProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProjectRequest'
+            example:
+              name: Website Redesign V2
+              description: Updated website redesign project
+              color: '#FF5733'
+      responses:
+        '200':
+          description: Project updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+              example:
+                data:
+                  id: cmhproject123
+                  workspaceId: cmhworkspace123
+                  name: Website Redesign V2
+                  key: WEB
+                  description: Updated website redesign project
+                  color: '#FF5733'
+                  archivedAt: null
+                  createdById: cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Archive a project
+      operationId: archiveProject
+      responses:
+        '200':
+          description: Project archived successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+              example:
+                data:
+                  id: cmhproject123
+                  workspaceId: cmhworkspace123
+                  name: Website Redesign
+                  key: WEB
+                  description: Redesign the company website
+                  color: '#FF5733'
+                  archivedAt: '2026-11-27T10:00:00Z'
+                  createdById: cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /projects/{projectId}/restore:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: cmhproject123
+
+    post:
+      summary: Restore an archived project
+      operationId: restoreProject
+      responses:
+        '200':
+          description: Project restored successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+              example:
+                data:
+                  id: cmhproject123
+                  workspaceId: cmhworkspace123
+                  name: Website Redesign
+                  key: WEB
+                  color: '#FF5733'
+                  description: Redesign the company website
+                  archivedAt: null
+                  createdById: cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /projects/{projectId}/columns:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List project columns
+      operationId: listProjectColumns
+      responses:
+        '200':
+          description: Columns retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Column'
+              example:
+                data:
+                  - id: cmhcolumn123
+                    projectId: cmhproject123
+                    name: To Do
+                    position: a0
+                    isDone: false
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+                  - id: cmhcolumn456
+                    projectId: cmhproject123
+                    name: In Progress
+                    position: a1
+                    isDone: false
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Create a project column
+      operationId: createProjectColumn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateColumnRequest'
+            example:
+              name: In Review
+
+      responses:
+        '201':
+          description: Column created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Column'
+              example:
+                data:
+                  id: cmhcolumn789
+                  projectId: cmhproject123
+                  name: In Review
+                  position: a2
+                  isDone: false
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /projects/{projectId}/columns/reorder:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Reorder project columns
+      operationId: reorderProjectColumns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderColumnsRequest'
+            example:
+              orderedColumnIds:
+                - cmhcolumn456
+                - cmhcolumn123
+                - cmhcolumn789
+      responses:
+        '200':
+          description: Columns reordered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Column'
+              example:
+                data:
+                  - id: cmhcolumn456
+                    projectId: cmhproject123
+                    name: In Progress
+                    position: a0
+                    isDone: false
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+                  - id: cmhcolumn123
+                    projectId: cmhproject123
+                    name: To Do
+                    position: a1
+                    isDone: false
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+         $ref: '#/components/responses/Conflict'
+
+  /projects/{projectId}/columns/{columnId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Update a project column
+      operationId: updateProjectColumn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateColumnRequest'
+            example:
+              name: Ready for Review
+      responses:
+        '200':
+          description: Column updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Column'
+              example:
+                data:
+                  id: cmhcolumn789
+                  projectId: cmhproject123
+                  name: Ready for Review
+                  position: a2
+                  isDone: false
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Delete a project column
+      operationId: deleteProjectColumn
+      responses:
+        '200':
+          description: Column deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Column deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /projects/{projectId}/tasks:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List project tasks
+      operationId: listProjectTasks
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: columnId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: assigneeId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: priority
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST]
+        - name: search
+          in: query
+          required: false
+          description: Search tasks by title or description
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [createdAt, updatedAt, dueDate, title, priority, position]
+            default: position
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+      responses:
+        '200':
+          description: Tasks retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhtask123
+                    projectId: cmhproject123
+                    columnId: cmhcolumn123
+                    title: Implement login page
+                    description: Create the login interface
+                    assignees:
+                      - id: cmhuser123
+                        name: karine
+                        email: karine@example.com
+                    priority: HIGH
+                    dueDate: '2026-12-01'
+                    number: 18
+                    reference: WEB-18
+                    position: a1V
+                    creatorId: cmhuser123
+                    completedAt: null
+                    completedById: null
+                    labels: []
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Create a task
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+            example:
+              columnId: cmhcolumn123
+              title: Implement login page
+              description: Create the login interface
+              assigneeIds:
+                - cmhuser123
+              priority: HIGH
+              dueDate: '2026-12-01'
+      responses:
+        '201':
+          description: Task created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Task'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  title: Implement login page
+                  description: Create the login interface
+                  assignees:
+                    - id: cmhuser123
+                      name: karine
+                      email: karine@example.com
+                  priority: HIGH
+                  dueDate: '2026-12-01'
+                  number: 18
+                  reference: WEB-18
+                  position: a1V
+                  creatorId: cmhuser123
+                  completedAt: null
+                  completedById: null
+                  labels: []
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /projects/{projectId}/tasks/reference/{reference}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: cmhproject123
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+        example: WEB-18
+
+    get:
+      summary: Get a task by its reference
+      operationId: getTaskByReference
+      responses:
+        '200':
+          description: Task retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Task'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  number: 18
+                  reference: WEB-18
+                  title: Implement login page
+                  description: Create the login interface
+                  priority: HIGH
+                  position: a1V
+                  dueDate: '2026-12-01'
+                  creatorId: cmhuser123
+                  completedAt: null
+                  completedById: null
+                  assignees:
+                    - id: cmhuser123
+                      name: Karine
+                      email: karine@example.com
+                  labels: []
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tasks/{taskId}:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get a task
+      operationId: getTask
+      responses:
+        '200':
+          description: Task retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Task'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  title: Implement login page
+                  description: Create the login interface
+                  assignees:
+                    - id: cmhuser123
+                      name: karine
+                      email: karine@example.com
+
+                  priority: HIGH
+                  dueDate: '2026-12-01'
+                  number: 18
+                  reference: WEB-18
+                  position: a1V
+                  creatorId: cmhuser123
+                  completedAt: null
+                  completedById: null
+                  labels: []
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      summary: Update a task
+      operationId: updateTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+            example:
+              title: Implement and test login page
+              priority: HIGHEST
+              dueDate: '2026-12-03'
+      responses:
+        '200':
+          description: Task updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Task'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  title: Implement and test login page
+                  description: Create the login interface
+                  assignees:
+                    - id: cmhuser123
+                      name: karine
+                      email: karine@example.com
+                  priority: HIGHEST
+                  dueDate: '2026-12-03'
+                  number: 18
+                  reference: WEB-18
+                  position: a1V
+                  creatorId: cmhuser123
+                  completedAt: null
+                  completedById: null
+                  labels: []
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Delete a task
+      operationId: deleteTask
+      responses:
+        '200':
+          description: Task deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Task deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/move:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Move a task to another column or position
+      operationId: moveTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveTaskRequest'
+            example:
+              columnId: cmhcolumn456
+              position: a1
+      responses:
+        '200':
+          description: Task moved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Task'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn456
+                  title: Implement login page
+                  description: Create the login interface
+                  assignees:
+                    - id: cmhuser123
+                      name: karine
+                      email: karine@gmail.com
+                  number: 18
+                  reference: WEB-18
+                  creatorId: cmhuser123
+                  completedAt: null
+                  completedById: null
+                  labels: []
+                  priority: HIGHEST
+                  dueDate: '2026-12-01'
+                  position: a1V
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/labels:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Replace a task's labels
+      operationId: updateTaskLabels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [labelIds]
+              properties:
+                labelIds:
+                  type: array
+                  items:
+                    type: string
+            example:
+              labelIds:
+                - cmhlabel123
+                - cmhlabel456
+      responses:
+        '200':
+          description: Task labels updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Label'
+              example:
+                data:
+                  - id: cmhlabel123
+                    name: Bug
+                    color: '#FF0000'
+                    workspaceId: cmhworkspace123
+                  - id: cmhlabel456
+                    name: Frontend
+                    color: '#0000FF'
+                    workspaceId: cmhworkspace123
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/checklist:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List task checklist items
+      operationId: listChecklistItems
+      responses:
+        '200':
+          description: Checklist items retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChecklistItem'
+              example:
+                data:
+                  - id: cmhcheck123
+                    taskId: cmhtask123
+                    content: Create login form
+                    isChecked: false
+                    position: a0
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+                  - id: cmhcheck456
+                    taskId: cmhtask123
+                    content: Add form validation
+                    isChecked: false
+                    position: a1
+                    createdAt: '2026-11-27T10:00:00Z'
+                    updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Add a checklist item
+      operationId: createChecklistItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChecklistItemRequest'
+            example:
+              content: Add form validation
+      responses:
+        '201':
+          description: Checklist item created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ChecklistItem'
+              example:
+                data:
+                  id: cmhcheck456
+                  taskId: cmhtask123
+                  content: Add form validation
+                  isChecked: false
+                  position: a1
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/checklist/{itemId}:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Update a checklist item
+      operationId: updateChecklistItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChecklistItemRequest'
+            example:
+              content: Add client-side form validation
+              isChecked: true
+      responses:
+        '200':
+          description: Checklist item updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ChecklistItem'
+              example:
+                data:
+                  id: cmhcheck456
+                  taskId: cmhtask123
+                  content: Add client-side form validation
+                  isChecked: true
+                  position: a1
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Delete a checklist item
+      operationId: deleteChecklistItem
+      responses:
+        '200':
+          description: Checklist item deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Checklist item deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/comments:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List task comments
+      operationId: listTaskComments
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Comments retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Comment'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhcomment123
+                    taskId: cmhtask123
+                    authorId: cmhuser123
+                    body: The login form is ready for review.
+                    createdAt: '2026-11-27T10:00:00Z'
+                    editedAt: null
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Add a comment to a task
+      operationId: createTaskComment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommentRequest'
+            example:
+              body: The login form is ready for review.
+      responses:
+        '201':
+          description: Comment created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Comment'
+              example:
+                data:
+                  id: cmhcomment123
+                  taskId: cmhtask123
+                  authorId: cmhuser123
+                  body: The login form is ready for review.
+                  createdAt: '2026-11-27T10:00:00Z'
+                  editedAt: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /comments/{commentId}:
+    parameters:
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Update a comment
+      operationId: updateComment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCommentRequest'
+            example:
+              body: Updated comment text.
+      responses:
+        '200':
+          description: Comment updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Comment'
+              example:
+                data:
+                  id: cmhcomment123
+                  taskId: cmhtask123
+                  authorId: cmhuser123
+                  body: Updated comment text.
+                  createdAt: '2026-11-27T10:00:00Z'
+                  editedAt: '2026-11-27T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Delete a comment
+      operationId: deleteComment
+      responses:
+        '200':
+          description: Comment deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Comment deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /projects/{projectId}/budget:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get project budget
+      operationId: getProjectBudget
+      responses:
+        '200':
+          description: Project budget retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Budget'
+              example:
+                data:
+                  id: cmhbudget123
+                  projectId: cmhproject123
+                  amount: '10000.00'
+                  currency: USD
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      summary: Create or update project budget
+      operationId: updateProjectBudget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBudgetRequest'
+            example:
+              amount: '10000.00'
+              currency: USD
+      responses:
+        '200':
+          description: Project budget saved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Budget'
+              example:
+                data:
+                  id: cmhbudget123
+                  projectId: cmhproject123
+                  amount: '10000.00'
+                  currency: USD
+                  updatedAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /projects/{projectId}/expenses:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: List project expenses
+      operationId: listProjectExpenses
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          required: false
+          description: Filter expenses from this date (inclusive)
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: false
+          description: Filter expenses until this date (inclusive)
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Expenses retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Expense'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: cmhexpense123
+                    projectId: cmhproject123
+                    title: Design software subscription
+                    amount: '49.99'
+                    currency: USD
+                    category: SOFTWARE
+                    expenseDate: '2026-11-27'
+                    description: Monthly design software subscription
+                    createdAt: '2026-11-27T10:00:00Z'
+                meta:
+                  page: 1
+                  pageSize: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Create a project expense
+      operationId: createProjectExpense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExpenseRequest'
+            example:
+              title: Design software subscription
+              amount: '49.99'
+              currency: USD
+              category: SOFTWARE
+              expenseDate: '2026-11-27'
+              description: Monthly design software subscription
+      responses:
+        '201':
+          description: Expense created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Expense'
+              example:
+                data:
+                  id: cmhexpense123
+                  projectId: cmhproject123
+                  title: Design software subscription
+                  amount: '49.99'
+                  currency: USD
+                  category: SOFTWARE
+                  expenseDate: '2026-11-27'
+                  description: Monthly design software subscription
+                  createdAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /expenses/{expenseId}:
+    parameters:
+      - name: expenseId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get an expense
+      operationId: getExpense
+      responses:
+        '200':
+          description: Expense retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Expense'
+              example:
+                data:
+                  id: cmhexpense123
+                  projectId: cmhproject123
+                  title: Design software subscription
+                  amount: '49.99'
+                  currency: USD
+                  category: SOFTWARE
+                  expenseDate: '2026-11-27'
+                  description: Monthly design software subscription
+                  createdAt: '2026-11-27T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      summary: Update an expense
+      operationId: updateExpense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExpenseRequest'
+            example:
+              title: Updated software subscription
+              amount: '59.99'
+      responses:
+        '200':
+          description: Expense updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Expense'
+              example:
+                data:
+                  id: cmhexpense123
+                  projectId: cmhproject123
+                  title: Updated software subscription
+                  amount: '59.99'
+                  currency: USD
+                  category: SOFTWARE
+                  expenseDate: '2026-11-27'
+                  description: Monthly design software subscription
+                  createdAt: '2026-11-27T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Delete an expense
+      operationId: deleteExpense
+      responses:
+        '200':
+          description: Expense deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Expense deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+
+components:
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+      properties:
+        id:
+          type: string
+          example: cmhuser123
+        name:
+          type: string
+          example: Karine
+        email:
+          type: string
+          format: email
+          example: karine@example.com
+    LoginResponse:
+       type: object
+       required:
+         - data
+       properties:
+         data:
+           type: object
+           required:
+             - accessToken
+             - user
+           properties:
+             accessToken:
+               type: string
+               example: example-access-token
+             user:
+               $ref: '#/components/schemas/User'
+
+
+    Project:
+      type: object
+      required:
+        - id
+        - workspaceId
+        - name
+        - key
+        - color
+        - description
+        - archivedAt
+        - createdById
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: cmhproject123
+        workspaceId:
+          type: string
+          example: cmhworkspace123
+        name:
+          type: string
+          example: Website Redesign
+        key:
+          type: string
+          maxLength: 5
+          example: WEB
+        color:
+          type: string
+          maxLength: 7
+          minLength: 7
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#FF5733'
+        description:
+          type: [string, 'null']
+          example: Redesign the company website
+        archivedAt:
+          type: [string, 'null']
+          format: date-time
+          example: null
+        createdById:
+          type: [string, 'null']
+          example: cmhuser123
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    Task:
+      type: object
+      required:
+        - id
+        - projectId
+        - columnId
+        - number
+        - reference
+        - title
+        - description
+        - priority
+        - position
+        - dueDate
+        - creatorId
+        - completedAt
+        - completedById
+        - assignees
+        - labels
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: cmhtask123
+        projectId:
+          type: string
+          example: cmhproject123
+        columnId:
+          type: string
+          example: cmhcolumn123
+        number:
+          type: integer
+          description: Sequential task number within the project.
+          example: 18
+        reference:
+          type: string
+          readOnly: true
+          description: Derived from the project key and task number.
+          example: WEB-18
+        title:
+          type: string
+          example: Implement login page
+        description:
+          type: [string, 'null']
+          example: Create the login interface
+        priority:
+          type: string
+          enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST]
+          example: HIGH
+        position:
+          type: string
+          description: Fractional-index key used to order tasks within a column.
+          example: a1V
+        dueDate:
+          type: [string, 'null']
+          format: date
+          example: '2026-12-01'
+        creatorId:
+          type: [string, 'null']
+          example: cmhuser123
+        completedAt:
+          type: [string, 'null']
+          format: date-time
+          example: null
+        completedById:
+          type: [string, 'null']
+          example: null
+        assignees:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-28T12:00:00Z'
+
+    Workspace:
+      type: object
+      required: [id, name, slug, ownerId, updatedAt, createdAt]
+      properties:
+        id:
+          type: string
+          example: cmhworkspace123
+        name:
+          type: string
+          example: Software Development Team
+        slug:
+          type: string
+          example: software-development-team
+        ownerId:
+          type: string
+          example: cmhuser123
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-28T12:00:00Z'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    CreateWorkspaceRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Software Development Team
+
+    UpdateWorkspaceRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Product Development Team
+
+    WorkspaceMember:
+      type: object
+      required: [id, user, role, joinedAt]
+      properties:
+        id:
+          type: string
+          example: cmhmember123
+        user:
+          $ref: '#/components/schemas/User'
+        role:
+          type: string
+          enum: [OWNER, ADMIN, MEMBER]
+          example: MEMBER
+        joinedAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    UpdateMemberRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [ADMIN, MEMBER]
+          example: ADMIN
+
+    Invitation:
+      type: object
+      required: [id, email, role, status, createdAt]
+      properties:
+        id:
+          type: string
+          example: cmhinvitation123
+        email:
+          type: string
+          format: email
+          example: ali@example.com
+        role:
+          type: string
+          enum: [ADMIN, MEMBER]
+          example: MEMBER
+        status:
+          type: string
+          enum: [PENDING, ACCEPTED, REVOKED, EXPIRED]
+          example: PENDING
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    CreateInvitationRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          format: email
+          example: ali@example.com
+        role:
+          type: string
+          enum: [ADMIN, MEMBER]
+          example: MEMBER
+
+    CreateProjectRequest:
+      type: object
+      required: [name, key, color]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Website Redesign
+        key:
+          type: string
+          maxLength: 5
+          description: Unique project key within the workspace.
+          example: WEB
+        color:
+          type: string
+          maxLength: 7
+          minLength: 7
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#FF5733'
+        description:
+          type: [string, 'null']
+          example: Redesign the company website
+
+    UpdateProjectRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Website Redesign V2
+        color:
+          type: string
+          maxLength: 7
+          minLength: 7
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#33FF57'
+        description:
+          type: [string, 'null']
+          example: Updated project description
+
+    Column:
+      type: object
+      required: [id, projectId, name, position, isDone, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          example: cmhcolumn123
+        projectId:
+          type: string
+          example: cmhproject123
+        name:
+          type: string
+          example: To Do
+        position:
+          type: string
+          description: Fractional-index key used to order columns within a project.
+          example: a0
+        isDone:
+          type: boolean
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    CreateColumnRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: In Review
+        isDone:
+          type: boolean
+          default: false
+          example: false
+
+    UpdateColumnRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Ready for Review
+        isDone:
+          type: boolean
+          example: true
+
+    ReorderColumnsRequest:
+      type: object
+      required: [orderedColumnIds]
+      properties:
+        orderedColumnIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+          example: [cmhcolumn456, cmhcolumn123]
+
+    CreateTaskRequest:
+      type: object
+      required: [columnId, title]
+      properties:
+        columnId:
+          type: string
+          example: cmhcolumn123
+        title:
+          type: string
+          minLength: 1
+          example: Implement login page
+        description:
+          type: string
+          example: Create the login interface
+        assigneeIds:
+          type: array
+          items:
+            type: string
+          example: [cmhuser123]
+        priority:
+          type: string
+          enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST]
+          default: MEDIUM
+          example: HIGHEST
+        dueDate:
+          type: [string, 'null']
+          format: date
+          example: '2026-12-01'
+
+    UpdateTaskRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          example: Implement and test login page
+        description:
+          type: [string, 'null']
+          example: Updated task description
+        assigneeIds:
+          type: array
+          items:
+            type: string
+          example: [cmhuser456]
+        priority:
+          type: string
+          enum: [LOWEST, LOW, MEDIUM, HIGH, HIGHEST]
+          example: HIGHEST
+        dueDate:
+          type: [string, 'null']
+          format: date
+          example: '2026-12-03'
+
+    MoveTaskRequest:
+      type: object
+      required: [columnId, position]
+      properties:
+        columnId:
+          type: string
+          example: cmhcolumn456
+        position:
+          type: string
+          description: Fractional-index key used to order tasks within a column.
+          example: a1v
+
+    Label:
+      type: object
+      required: [id, workspaceId, color, name]
+      properties:
+        id:
+          type: string
+          example: cmhlabel123
+        workspaceId:
+          type: string
+          example: cmhworkspace123
+        name:
+          type: string
+          example: Bug
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#FF0000'
+
+    CreateLabelRequest:
+      type: object
+      required: [name, color]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Bug
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#FF0000'
+
+    ChecklistItem:
+      type: object
+      required: [id, taskId, content, isChecked, position, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          example: cmhcheck123
+        taskId:
+          type: string
+          example: cmhtask123
+        content:
+          type: string
+          example: Create login form
+        isChecked:
+          type: boolean
+          example: false
+        position:
+          type: string
+          description: Fractional-index key used to order checklist items within a task.
+          example: a1V
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    CreateChecklistItemRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          example: Add form validation
+
+    UpdateChecklistItemRequest:
+      type: object
+      minProperties: 1
+      properties:
+        content:
+          type: string
+          minLength: 1
+          example: Add client-side validation
+        isChecked:
+          type: boolean
+          example: true
+
+    Comment:
+      type: object
+      required: [id, taskId, authorId, body, createdAt, editedAt]
+      properties:
+        id:
+          type: string
+          example: cmhcomment123
+        taskId:
+          type: string
+          example: cmhtask123
+        authorId:
+          type: [string,'null']
+          example: cmhuser123
+        body:
+          type: string
+          example: The login form is ready for review.
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+        editedAt:
+          type: [string, 'null']
+          format: date-time
+          example: null
+
+    CreateCommentRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          example: The login form is ready for review.
+
+    UpdateCommentRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          example: Updated comment text.
+
+    Budget:
+      type: object
+      required: [id, projectId, amount, currency, updatedAt]
+      properties:
+        id:
+          type: string
+          example: cmhbudget123
+        projectId:
+          type: string
+          example: cmhproject123
+        amount:
+          type: string
+          description: Decimal monetary amount represented as a string
+          example: '10000.00'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: Three-letter uppercae currency code (ISO 4217)
+          example: USD
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    UpdateBudgetRequest:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          pattern: '^\d+(\.\d{1,2})?$'
+          example: '10000.00'
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          pattern: '^[A-Z]{3}$'
+          example: USD
+
+    Expense:
+      type: object
+      required:
+        - id
+        - projectId
+        - title
+        - amount
+        - currency
+        - category
+        - expenseDate
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: cmhexpense123
+        projectId:
+          type: string
+          example: cmhproject123
+        title:
+          type: string
+          example: Design software subscription
+        amount:
+          type: string
+          example: '49.99'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: USD
+        category:
+          type: string
+          example: SOFTWARE
+        expenseDate:
+          type: string
+          format: date
+          example: '2026-11-27'
+        description:
+          type: [string, 'null']
+          example: Monthly design software subscription
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-11-27T10:00:00Z'
+
+    CreateExpenseRequest:
+      type: object
+      required: [title, amount, currency, category, expenseDate]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          example: Design software subscription
+        amount:
+          type: string
+          pattern: '^\d+(\.\d{1,2})?$'
+          example: '49.99'
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          pattern: '^[A-Z]{3}$'
+          example: USD
+        category:
+          type: string
+          example: SOFTWARE
+        expenseDate:
+          type: string
+          format: date
+          example: '2026-11-27'
+        description:
+          type: string
+          example: Monthly design software subscription
+
+    UpdateExpenseRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          example: Updated software subscription
+        amount:
+          type: string
+          pattern: '^\d+(\.\d{1,2})?$'
+          example: '59.99'
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          pattern: '^[A-Z]{3}$'
+          example: USD
+        category:
+          type: string
+          example: SOFTWARE
+        expenseDate:
+          type: string
+          format: date
+          example: '2026-11-28'
+        description:
+          type: [string, 'null']
+          example: Updated subscription description
+
+    PaginationMeta:
+      type: object
+      required:
+        - page
+        - pageSize
+        - total
+      properties:
+        page:
+          type: integer
+          example: 1
+        pageSize:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 150
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Validation failed
+            fields:
+              type: object
+              additionalProperties:
+                type: string
+              example:
+                email: Invalid email address
+
+  responses:
+    BadRequest:
+      description: The request is invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Validation failed
+              fields:
+                email: Invalid email address
+
+    Unauthorized:
+      description: Authentication is required or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Authentication is required
+    Forbidden:
+      description: The user does not have permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: FORBIDDEN
+              message: You do not have permission to perform this action
+    NotFound:
+      description: The requested resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: NOT_FOUND
+              message: resource not found
+    Conflict:
+      description: The request conflicts with existing data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: CONFLICT
+              message: a conflict occurred
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Page number, starting from 1
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: Number of items per page (maximum 100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+        example: 20
+  securitySchemes:
+   bearerAuth:
+     type: http
+     scheme: bearer
+     bearerFormat: JWT
+     description: JWT access token authentication
+
+   cookieAuth:
+     type: apiKey
+     in: cookie
+     name: refreshToken
+     description: httpOnly refresh token cookie
