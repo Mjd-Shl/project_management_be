@@ -1,0 +1,140 @@
+model Task {
+  id            String    @id @default(cuid())
+  projectId     String    @map("project_id")
+  columnId      String    @map("column_id")
+  number        Int // per-project counter; reference = `${project.key}-${number}`, e.g. WEB-18
+  title         String
+  description   String?
+  priority      TaskPriority @default(MEDIUM)
+  position      String  // fractional-index key within the column; a move updates only this row
+  dueDate       DateTime?    @db.Date @map("due_date")
+  creatorId     String?      @map("creator_id")
+  completedAt   DateTime?    @map("completed_at")
+  completedById String?      @map("completed_by_id")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // NoAction (not Restrict) so deleting a whole project can still cascade to columns and tasks
+  column      Column   @relation(fields: [columnId, projectId], references: [id, projectId], onDelete: NoAction)
+  creator     User?    @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: SetNull)
+  completedBy User?    @relation("TaskCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+
+  assignees      TaskAssignee[]
+  labels         TaskLabel[]
+  checklistItems ChecklistItem[]
+  comments       Comment[]
+  attachments    Attachment[]
+  activities     Activity[]
+  notifications  Notification[]
+
+  @@unique([projectId, number])
+  @@index([columnId, position])
+  @@index([projectId, dueDate])
+  @@index([completedById])
+  @@index([creatorId])
+  @@map("task")
+}
+
+model TaskAssignee {
+  taskId     String   @map("task_id")
+  userId     String   @map("user_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId])
+  @@map("task_assignee")
+}
+
+model Label {
+  id          String @id @default(cuid())
+  workspaceId String @map("workspace_id")
+  name        String 
+  color       String @db.VarChar(7) 
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tasks     TaskLabel[]
+
+  @@unique([workspaceId, name])
+  @@map("label")
+}
+
+model TaskLabel {
+  taskId  String @map("task_id")
+  labelId String @map("label_id")
+
+  task  Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, labelId])
+  @@index([labelId])
+  @@map("task_label")
+}
+
+model ChecklistItem {
+  id        String   @id @default(cuid())
+  taskId    String    @map("task_id")
+  content   String   
+  isChecked Boolean  @default(false) @map("is_checked") 
+  position  String // fractional-index key 
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, position])
+  @@map("checklist_item")
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  taskId    String    @map("task_id")
+  authorId  String?   @map("author_id")
+  body      String   
+  editedAt  DateTime? @map("edited_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  task          Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author        User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  mentions      Mention[]
+  notifications Notification[]
+
+  @@index([taskId, createdAt])
+  @@index([authorId])
+  @@map("comment")
+}
+
+model Mention {
+  id              String   @id @default(cuid())
+  commentId       String   @map("comment_id")
+  mentionedUserId String   @map("mentioned_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  comment       Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  mentionedUser User    @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, mentionedUserId])
+  @@index([mentionedUserId])
+  @@map("mention")
+}
+
+model Attachment {
+  id           String   @id @default(cuid())
+  taskId       String   @map("task_id")
+  uploadedById String?  @map("uploaded_by_id")
+  fileName     String   @map("file_name")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  storageKey   String   @map("storage_key")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  task       Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([taskId])
+  @@index([uploadedById])
+  @@map("attachment")
+}
