@@ -1,0 +1,58 @@
+model Project {
+  id           String    @id @default(cuid())
+  workspaceId  String    @map("workspace_id")
+  key          String    @db.VarChar(5) 
+  name         String
+  color        String    @db.VarChar(7) 
+  description  String?
+  nextTaskNumber Int     @default(1) @map("next_task_number")  // number the NEXT task will get; increment atomically on create
+  archivedAt   DateTime? @map("archived_at")
+  createdById  String?   @map("created_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?           @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  members   ProjectMember[]
+  columns   Column[]
+  tasks     Task[]
+  activities Activity[]
+  notifications Notification[]
+
+  @@unique([workspaceId, key])
+  @@index([workspaceId])
+  @@index([createdById])
+  @@map("project")
+}
+
+model ProjectMember {
+  id        String      @id @default(cuid())
+  projectId String      @map("project_id")
+  userId    String      @map("user_id")
+  role      ProjectRole @default(MEMBER)
+  joinedAt  DateTime    @default(now()) @map("joined_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_member")
+}
+
+model Column {
+  id        String   @id @default(cuid())
+  projectId String   @map("project_id")
+  name      String
+  position  String   // fractional-index key
+  isDone    Boolean  @default(false) @map("is_done") // true for the "Done" column of every new project
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   Task[]
+
+  @@unique([id, projectId])
+  @@index([projectId, position])
+  @@map("column")
+}

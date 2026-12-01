@@ -1,0 +1,47 @@
+model Activity {
+  id           String  @id @default(cuid())
+  workspaceId  String   @map("workspace_id") 
+  projectId    String?  @map("project_id")
+  taskId       String?  @map("task_id")
+  actorId      String?  @map("actor_id")
+  action       ActivityAction
+  activityData Json?    @map("activity_data")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task      Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([actorId])
+  @@map("activity")
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String    @map("recipient_id")
+  actorId     String?   @map("actor_id")
+  type        NotificationType
+  projectId   String?   @map("project_id")
+  taskId      String?   @map("task_id")
+  commentId   String?   @map("comment_id")
+  readAt      DateTime? @map("read_at") // set when the user reads the notification
+  emailedAt   DateTime? @map("emailed_at") // set when the email was sent (respect User.emailNotifications)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  recipient User     @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User?    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt, createdAt])
+  @@index([actorId])
+  @@index([projectId])
+  @@index([taskId])
+  @@index([commentId])
+  @@map("notification")
+}
