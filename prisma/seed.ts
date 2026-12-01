@@ -15,8 +15,8 @@ import {
   TaskPriority,
   ActivityAction,
   NotificationType,
-} from '../generated/prisma/client';
-import type { User, Project, Column, Label, Task } from '../generated/prisma/client';
+} from '../src/generated/prisma/client';
+import type { User, Project, Column, Label, Task } from '../src/generated/prisma/client';
 import { generateNKeysBetween } from 'fractional-indexing';
 import bcrypt from 'bcryptjs';
 import { assertNotProduction } from './guard';
