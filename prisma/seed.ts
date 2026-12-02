@@ -173,8 +173,8 @@ async function main() {
   const alice = await mk('alice@example.com', 'Alice Owner');
   const bob = await mk('bob@example.com', 'Bob Admin');
   const carol = await mk('carol@example.com', 'Carol Member');
-  const dave = await mk('dave@example.com', 'Dave Viewer');
-  const eve = await mk('eve@example.com', 'Eve Guest');
+  const dave = await mk('dave@example.com', 'Dave Member');
+  const eve = await mk('eve@example.com', 'Eve Admin');
 
   // ── Workspaces & members ─────────────────────────────
   const acme = await prisma.workspace.create({
@@ -247,8 +247,8 @@ async function main() {
   ]);
   const app = await createProject(side.id, 'APP', 'Mobile App', '#F59E0B', carol, [
     [carol, ProjectRole.ADMIN],
-    [eve, ProjectRole.MEMBER],
-    [dave, ProjectRole.VIEWER],
+    [eve, ProjectRole.ADMIN],
+    [dave, ProjectRole.MEMBER],
   ]);
 
   // ── Tasks: 16 + 12 + 12 = 40 ─────────────────────────
