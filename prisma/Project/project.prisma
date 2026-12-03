@@ -1,9 +1,9 @@
 model Project {
   id           String    @id @default(cuid())
   workspaceId  String    @map("workspace_id")
-  key          String    @db.VarChar(5) 
+  key          String    @db.VarChar(5) /// unique key for the project within the workspace, e.g. "PROJ1"
   name         String
-  color        String    @db.VarChar(7) 
+  color        String    @db.VarChar(7) /// hex color code, e.g. "#FF0000"
   description  String?
   nextTaskNumber Int     @default(1) @map("next_task_number")  // number the NEXT task will get; increment atomically on create
   archivedAt   DateTime? @map("archived_at")
@@ -44,7 +44,7 @@ model Column {
   id        String   @id @default(cuid())
   projectId String   @map("project_id")
   name      String
-  position  String   // fractional-index key
+  position  String   /// fractional-index key
   isDone    Boolean  @default(false) @map("is_done") // true for the "Done" column of every new project
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

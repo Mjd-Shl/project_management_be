@@ -6,7 +6,7 @@ model Task {
   title         String
   description   String?
   priority      TaskPriority @default(MEDIUM)
-  position      String  // fractional-index key within the column; a move updates only this row
+  position      String  /// fractional-index key within the column; a move updates only this row
   dueDate       DateTime?    @db.Date @map("due_date")
   creatorId     String?      @map("creator_id")
   completedAt   DateTime?    @map("completed_at")
@@ -53,7 +53,7 @@ model Label {
   id          String @id @default(cuid())
   workspaceId String @map("workspace_id")
   name        String 
-  color       String @db.VarChar(7) 
+  color       String @db.VarChar(7) /// hex color code, e.g. "#FF0000"
 
   workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   tasks     TaskLabel[]
@@ -79,7 +79,7 @@ model ChecklistItem {
   taskId    String    @map("task_id")
   content   String   
   isChecked Boolean  @default(false) @map("is_checked") 
-  position  String // fractional-index key 
+  position  String /// fractional-index key 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
