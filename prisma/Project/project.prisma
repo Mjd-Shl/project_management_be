@@ -1,9 +1,9 @@
 model Project {
   id           String    @id @default(cuid())
   workspaceId  String    @map("workspace_id")
-  key          String    @db.VarChar(5) 
+  key          String    @db.VarChar(5) /// 2-5 capital letters, e.g. "WEB". Unique per workspace. The database also checks the format (project_key_format_check, migration 20261202114018).
   name         String
-  color        String    @db.VarChar(7) 
+  color        String    @db.VarChar(7) /// Hex colour "#RRGGBB", e.g. "#2563EB". The database checks the format (project_color_format_check, migration 20261202115016).
   description  String?
   nextTaskNumber Int     @default(1) @map("next_task_number")  // number the NEXT task will get; increment atomically on create
   archivedAt   DateTime? @map("archived_at")
@@ -44,7 +44,10 @@ model Column {
   id        String   @id @default(cuid())
   projectId String   @map("project_id")
   name      String
-  position  String   // fractional-index key
+  /// Fractional indexing relies on byte-wise ordering of position keys.
+  /// PostgreSQL's C collation ensures the expected order:  
+  /// -- 0-9, A-Z, a-z
+  position  String   
   isDone    Boolean  @default(false) @map("is_done") // true for the "Done" column of every new project
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
