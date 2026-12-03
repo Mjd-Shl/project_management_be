@@ -9,6 +9,7 @@ model Task {
   /// Fractional indexing relies on byte-wise ordering of position keys.
   /// PostgreSQL's C collation ensures the expected order:  
   /// -- 0-9, A-Z, a-z
+  /// A move updates only this row.
   position      String  
   dueDate       DateTime?    @db.Date @map("due_date")
   creatorId     String?      @map("creator_id")
