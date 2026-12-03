@@ -258,3 +258,67 @@ It performs the following steps:
 
 The required application environment variables are
 configured in the CI workflow.
+
+## Database Diagram
+
+The Entity Relationship Diagram (ERD) illustrates the database structure, including tables, relationships, and their connections.
+
+See [ERD.md](./ERD.md) for the complete database diagram.
+
+### Prisma Client Generation
+
+Whenever you modify the Prisma schema (`prisma/schema.prisma`), regenerate the Prisma Client to reflect the changes:
+
+```bash
+npx prisma generate
+```
+
+If the schema changes affect the database structure, create and apply a migration:
+
+```bash
+npx prisma migrate dev --name your_migration_name
+```
+
+Then regenerate the Prisma Client if needed:
+
+```bash
+npx prisma generate
+```
+
+This ensures that the generated Prisma Client stays in sync with the database schema and provides updated models and query methods.
+
+## Database Seeding
+
+The project includes seed scripts to populate the database with sample data for development and testing.
+
+### Run the seed scripts
+
+Make sure your PostgreSQL database is running and your environment variables are configured.
+
+**Standard seed:**
+
+```bash
+npm run seed
+```
+
+**Large seed (additional test data):**
+
+```bash
+npm run seed:large
+```
+
+**Note:** These scripts are intended for development and testing environments. Do not run them against a production database.
+
+## Demo Accounts
+
+Use the following demo accounts to log in and explore the application.
+
+| Role   | Email              | Password    |
+|--------|--------------------|-------------|
+| Admin  | bob@example.com    | password123 |
+| Member | carol@example.com  | password123 |
+| Owner  | alice@example.com  | password123 |
+
+**Note:** Run the database seed script before using these accounts.
+
+These credentials are for local development and testing only.
