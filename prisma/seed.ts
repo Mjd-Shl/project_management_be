@@ -18,7 +18,7 @@ import {
 } from '../src/generated/prisma/client';
 import type { User, Project, Column, Label, Task } from '../src/generated/prisma/client';
 import { generateNKeysBetween } from 'fractional-indexing';
-import bcrypt from 'bcryptjs';
+import * as argon2 from 'argon2';
 import { assertNotProduction } from './guard';
 
 assertNotProduction('seed.ts');
@@ -167,8 +167,7 @@ async function main() {
   await prisma.user.deleteMany();
 
   // ── Users ─────────────────────────────────────────────
-  const passwordHash = bcrypt.hashSync('password123', 10);
-  const mk = (email: string, name: string) =>
+const passwordHash = await argon2.hash('password123');  const mk = (email: string, name: string) =>
     prisma.user.create({ data: { email, name, passwordHash: passwordHash } });
   const alice = await mk('alice@example.com', 'Alice Owner');
   const bob = await mk('bob@example.com', 'Bob Admin');

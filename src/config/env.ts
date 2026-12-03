@@ -14,6 +14,8 @@ const envSchema = z.object({
 
   CORS_ORIGIN: z.string().min(1),
 
+  JWT_SECRET: z.string().min(32),
+
   LOG_LEVEL: z.enum([
     "fatal",
     "error",
