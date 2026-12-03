@@ -267,7 +267,7 @@ See [ERD.md](./ERD.md) for the complete database diagram.
 
 ### Prisma Client Generation
 
-Whenever you modify the Prisma schema (`prisma/schema.prisma`), regenerate the Prisma Client to reflect the changes:
+Whenever you modify the Prisma schema (`prisma/`), regenerate the Prisma Client to reflect the changes:
 
 ```bash
 npx prisma generate
@@ -307,18 +307,23 @@ npm run seed
 npm run seed:large
 ```
 
-**Note:** These scripts are intended for development and testing environments. Do not run them against a production database.
+**Warning:** These seed scripts are intended for local development and testing only. Do not run them against production or staging databases. The demo accounts use publicly documented credentials and must never be used in production or staging environments.
 
 ## Demo Accounts
 
 Use the following demo accounts to log in and explore the application.
+All demo accounts use the password: `password123`
 
-| Role   | Email              | Password    |
-|--------|--------------------|-------------|
-| Admin  | bob@example.com    | password123 |
-| Member | carol@example.com  | password123 |
-| Owner  | alice@example.com  | password123 |
+| Name         | Email             | Workspace Role                          | Project Role              |
+|--------------|-------------------|-----------------------------------------|---------------------------|
+| Alice Owner  | alice@example.com | OWNER (Acme Corp)                       | ADMIN (WEB), MEMBER (API) |
+| Bob Admin    | bob@example.com   | ADMIN (Acme Corp)                       | MEMBER (WEB), ADMIN (API) |
+| Carol Member | carol@example.com | MEMBER (Acme Corp), OWNER (Side Hustle) | VIEWER (WEB), ADMIN (APP) |
+| Dave Member  | dave@example.com  | MEMBER (Acme Corp & Side Hustle)        | MEMBER (WEB & APP)        |
+| Eve Admin    | eve@example.com   | ADMIN (Side Hustle)                     | ADMIN (APP)               |
+
+**Viewer testing:** Use `carol@example.com` to access the WEB project with the VIEWER role and test viewer-specific screens.
 
 **Note:** Run the database seed script before using these accounts.
 
-These credentials are for local development and testing only.
+These credentials are for local development and testing only. 
