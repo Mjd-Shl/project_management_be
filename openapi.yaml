@@ -14,10 +14,70 @@ security:
   - bearerAuth: []
 
 paths:
+  /health:
+    get:
+      summary: Check API and database health
+      operationId: getHealth
+      security: []
+      parameters:
+        - name: detail
+          in: query
+          schema:
+            type: string
+            enum: [brief, full]
+            default: brief
+      responses:
+        '200':
+          description: The database is reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    const: ok
+                  database:
+                    const: up
+                  responseTimeMs:
+                    type: integer
+                    minimum: 0
+                    description: Included when detail is full.
+              examples:
+                brief:
+                  value: {status: ok, database: up}
+                full:
+                  value: {status: ok, database: up, responseTimeMs: 4}
+        '400':
+          description: Invalid detail query parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  fields:
+                    detail: Choose brief or full
+        '503':
+          description: The database is unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status:
+                    const: error
+                  database:
+                    const: down
+              example: {status: error, database: down}
+
   /auth/login:
     post:
-      summary: Login a user
-      description: Authenticate a user using email and password
+      summary: Log in
+      description: Send your email and password to receive a Bearer access token and a refreshToken cookie.
       operationId: loginUser
       security: []
       requestBody:
@@ -25,47 +85,48 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - email
-                - password
-              properties:
-                email:
-                  type: string
-                  format: email
-                  example: karine@example.com
-                password:
-                  type: string
-                  format: password
-                  example: MyPassword123
+              $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
           description: Login successful
           headers:
             Set-Cookie:
-              description: Sets the HttpOnly refresh token cookie
-              schema:
-                type: string
+              $ref: '#/components/headers/RefreshCookie'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoginResponse'
-              example:
-                data:
-                  accessToken: example-access-token
-                  user:
-                    id: cmhuser123
-                    name: Karine
-                    email: karine@example.com
+                $ref: '#/components/schemas/AuthSessionResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/AuthBadRequest'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: Incorrect email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid email or password
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          description: More than five login attempts from the same IP within one minute
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many login attempts. Try again later.
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /auth/register:
     post:
       summary: Register a new user
-      description: Create a new user account using a name, email, and password.
+      description: Create an account and receive a Bearer access token and a refreshToken cookie.
       operationId: registerUser
       security: []
       requestBody:
@@ -73,110 +134,120 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - name
-                - email
-                - password
-              properties:
-                name:
-                  type: string
-                  example: Karine
-                email:
-                  type: string
-                  format: email
-                  example: karine@example.com
-                password:
-                  type: string
-                  format: password
-                  example: MyPassword123
+              $ref: '#/components/schemas/RegisterRequest'
       responses:
         '201':
-          description: User created successfully
+          description: Account created
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/AuthSessionResponse'
               example:
                 data:
-                  id: cmhuser123
-                  name: Karine
-                  email: karine@example.com
+                  user:
+                    id: cmhuser123
+                    name: Karine
+                    email: karine@example.com
+                    avatarUrl: null
+                    emailNotifications: true
+                  accessToken: example-access-token
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/AuthBadRequest'
         '409':
-          $ref: '#/components/responses/Conflict'
-
-  /auth/refresh:
-     post:
-       summary: Refreshes the access token using the refresh token stored in an HttpOnly cookie
-       description: generate a new access token using the refresh token stored in an HttpOnly cookie
-       operationId: refreshAccessToken
-       security:
-         - cookieAuth: []
-       responses:
-         '200':
-           description: Access token refreshed successfully
-           content:
+          description: Email is already registered
+          content:
             application/json:
               schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - accessToken
-                    properties:
-                       accessToken:
-                         type: string
-                         example: new-access-token
+                $ref: '#/components/schemas/ErrorResponse'
               example:
-                data:
-                  accessToken: new-access-token
-         '401':
-           $ref: '#/components/responses/Unauthorized'
+                error:
+                  code: EMAIL_TAKEN
+                  message: Email already exists
+                  fields:
+                    email: Email already exists
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          description: More than ten registration attempts from the same IP within one hour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: RATE_LIMIT_EXCEEDED
+                  message: Too many registration attempts. Try again later.
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/refresh:
+    post:
+      summary: Refresh the access token
+      description: Send the refreshToken cookie with no request body. Keep the new cookie for the next refresh. Reusing a revoked refresh token revokes all refresh sessions for that user.
+      operationId: refreshAccessToken
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: New access token issued and refresh cookie rotated
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+        '401':
+          description: Refresh cookie is missing, invalid, expired, or revoked. The cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_REFRESH_TOKEN
+                  message: Invalid or expired refresh token
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /auth/logout:
     post:
-      summary: Logout user
-      description: Logs out the authenticated user and clears the refresh token cookie
+      summary: Log out
+      description: Send the refreshToken cookie with no request body. The server revokes a matching refresh token and clears the cookie. A nonempty cookie receives a success response even if there is no matching active token.
       operationId: logoutUser
       security:
         - cookieAuth: []
       responses:
         '200':
-          description: user logged out successfully
+          description: Cookie cleared and any matching refresh token revoked
           headers:
             Set-Cookie:
-              description: Clears the refresh token cookie
-              schema:
-                type: string
+              $ref: '#/components/headers/ClearRefreshCookie'
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    type: object
-                    required:
-                      - message
-                    properties:
-                      message:
-                         type: string
-                         example: logged out successfully
-              example:
-                data:
-                 message: Logged out successfully
+                $ref: '#/components/schemas/LogoutResponse'
         '401':
-           $ref: '#/components/responses/Unauthorized'
+          description: Refresh cookie is missing or empty. The cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearRefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: INVALID_REFRESH_TOKEN
+                  message: Refresh token is required
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /auth/forgot-password:
     post:
@@ -274,27 +345,65 @@ paths:
   /me:
     get:
       summary: Get current user
-      description: Retrieve the profile information of the currently authenticated user using their access token
+      description: Send the Bearer access token in the Authorization header. No request body is needed.
       operationId: getCurrentUser
+      security:
+        - bearerAuth: []
       responses:
         '200':
-          description: User profile retrieved successfully.
+          description: Current user profile
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - data
-                properties:
-                  data:
-                    $ref: '#/components/schemas/User'
-              example:
-                data:
-                  id: cmhuser123
-                  name: karine
-                  email: karine@example.com
+                $ref: '#/components/schemas/ProfileResponse'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: Access token is missing, invalid, or expired, or the user no longer exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Invalid or expired access token
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      summary: Update current user
+      description: Send the Bearer access token in the Authorization header and the profile fields to change. An empty object leaves the profile unchanged.
+      operationId: updateCurrentUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Updated user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          $ref: '#/components/responses/AuthBadRequest'
+        '401':
+          description: Access token is missing, invalid, or expired, or the user no longer exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  message: Invalid or expired access token
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /workspaces:
     post:
@@ -2505,23 +2614,123 @@ components:
           type: string
           format: email
           example: karine@example.com
-    LoginResponse:
-       type: object
-       required:
-         - data
-       properties:
-         data:
-           type: object
-           required:
-             - accessToken
-             - user
-           properties:
-             accessToken:
-               type: string
-               example: example-access-token
-             user:
-               $ref: '#/components/schemas/User'
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 1
+      example:
+        email: karine@example.com
+        password: ExamplePassword123
 
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Leading and trailing whitespace are trimmed.
+        email:
+          type: string
+          format: email
+          description: Stored in lowercase.
+        password:
+          type: string
+          format: password
+          minLength: 8
+      example:
+        name: Karine
+        email: karine@example.com
+        password: ExamplePassword123
+
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      description: Both fields are optional. Other fields, including email and avatarUrl, are rejected.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Leading and trailing whitespace are trimmed.
+        emailNotifications:
+          type: boolean
+      example:
+        name: Updated Name
+        emailNotifications: false
+
+    AuthProfile:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [avatarUrl, emailNotifications]
+          properties:
+            avatarUrl:
+              type: [string, 'null']
+            emailNotifications:
+              type: boolean
+      example:
+        id: cmhuser123
+        name: Karine
+        email: karine@example.com
+        avatarUrl: null
+        emailNotifications: true
+
+    AccessToken:
+      type: string
+      description: JWT access token that expires after 15 minutes.
+      example: example-access-token
+
+    AuthSessionResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [accessToken, user]
+          properties:
+            accessToken:
+              $ref: '#/components/schemas/AccessToken'
+            user:
+              $ref: '#/components/schemas/AuthProfile'
+
+    RefreshResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [accessToken]
+          properties:
+            accessToken:
+              $ref: '#/components/schemas/AccessToken'
+
+    LogoutResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [message]
+          properties:
+            message:
+              type: string
+              example: Logged out successfully
+
+    ProfileResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/AuthProfile'
 
     Project:
       type: object
@@ -3245,7 +3454,61 @@ components:
               example:
                 email: Invalid email address
 
+  headers:
+    RefreshCookie:
+      description: Sets the refreshToken cookie with Max-Age=604800 and an Expires timestamp seven days after issuance. The cookie uses HttpOnly, Secure, SameSite=Lax, and Path=/.
+      schema:
+        type: string
+      example: 'refreshToken=example-refresh-token; Max-Age=604800; Path=/; Expires=Fri, 11 Dec 2026 12:00:00 GMT; HttpOnly; Secure; SameSite=Lax'
+    ClearRefreshCookie:
+      description: Expires the refreshToken cookie.
+      schema:
+        type: string
+      example: 'refreshToken=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax'
+
   responses:
+    AuthBadRequest:
+      description: Request validation failed or the JSON body could not be parsed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            validation:
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Request validation failed
+                  fields:
+                    name: Name is required
+            invalidJson:
+              value:
+                error:
+                  code: INVALID_JSON
+                  message: Invalid JSON body
+
+    PayloadTooLarge:
+      description: JSON request body exceeds 100 KB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body is too large
+
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Internal server error
+
     BadRequest:
       description: The request is invalid
       content:
@@ -3327,10 +3590,10 @@ components:
      type: http
      scheme: bearer
      bearerFormat: JWT
-     description: JWT access token authentication
+     description: 'Send Authorization: Bearer <accessToken>.'
 
    cookieAuth:
      type: apiKey
      in: cookie
      name: refreshToken
-     description: httpOnly refresh token cookie
+     description: 'Send the HttpOnly refreshToken cookie with refresh and logout requests.'
