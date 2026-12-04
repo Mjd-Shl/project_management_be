@@ -14,6 +14,21 @@ import {
 
 const router = Router();
 
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: {
+        code: "RATE_LIMIT_EXCEEDED",
+        message: "Too many registration attempts. Try again later.",
+      },
+    });
+  },
+});
+
 const loginLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 5,
@@ -29,7 +44,7 @@ const loginLimiter = rateLimit({
   },
 });
 
-router.post("/auth/register", validate(registerSchema, "body"), register);
+router.post("/auth/register", registerLimiter, validate(registerSchema, "body"), register);
 router.post("/auth/login", loginLimiter, validate(loginSchema, "body"), login);
 router.post("/auth/refresh", refresh);
 router.post("/auth/logout", logout);
