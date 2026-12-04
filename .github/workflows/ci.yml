@@ -33,6 +33,7 @@ jobs:
       DATABASE_URL: postgresql://project_dev:ci_only@127.0.0.1:5432/project_management
       CORS_ORIGIN: http://localhost:5173
       LOG_LEVEL: info
+      JWT_SECRET: ci_test_secret_not_for_production_123456
 
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +45,7 @@ jobs:
 
       - run: npm ci
       - run: npx prisma generate
+      - run: npx prisma migrate deploy
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
