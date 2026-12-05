@@ -327,3 +327,99 @@ All demo accounts use the password: `password123`
 **Note:** Run the database seed script before using these accounts.
 
 These credentials are for local development and testing only. 
+## Staging Deployment (TL-111)
+
+### Deployment
+
+Use Node.js 24 and configure the environment variables on the staging host.
+
+Run the following commands to build the API:
+
+```sh
+npm ci --include=dev
+npm run build
+```
+
+Before starting the API:
+
+```sh
+npm run migrate:deploy
+npm start
+```
+
+Configure the staging host to automatically deploy from main.
+
+### Environment Variables
+
+| Variable | Purpose |
+| --- | --- |
+| JWT_SECRET | Secret for JWT access tokens |
+| TRUST_PROXY_HOPS | Number of trusted proxy hops |
+| SMTP_HOST | Email server address |
+| SMTP_PORT | Email server port |
+| SMTP_USER | Email username |
+| SMTP_PASSWORD | Email password |
+| SMTP_FROM | Sender email address |
+| S3_ENDPOINT | Storage service URL |
+| S3_REGION | Storage region |
+| S3_BUCKET | Storage bucket name |
+| S3_ACCESS_KEY_ID | Storage access key |
+| S3_SECRET_ACCESS_KEY | Storage secret key |
+
+Use NODE_ENV=production on staging.
+
+Keep all secrets in the hosting environment settings and never commit them to GitHub.
+
+### CORS
+
+Allow localhost and the staging frontend in CORS_ORIGIN.
+
+Example:
+
+```env
+CORS_ORIGIN=http://localhost:5173,https://app.example.com
+```
+
+The frontend and backend must use HTTPS and share the same site or use an API reverse proxy.
+
+Configure TRUST_PROXY_HOPS according to the actual hosting architecture.
+
+### Database
+
+Run migrations automatically before starting the API.
+
+Never run the seed automatically.
+
+The existing seed scripts delete data and must only be run manually on local or disposable test databases.
+
+### Health Check
+
+Check the health endpoint after deployment:
+
+```text
+https://api.example.com/api/v1/health
+```
+
+Expected response:
+
+```json
+{"status":"ok","database":"up"}
+```
+
+Replace the example domain with the real staging domain.
+
+### Rollback
+
+1. Check the deployment logs.
+2. Find the last working deployment.
+3. Redeploy the previous version using the hosting platform.
+4. Check the health endpoint again.
+
+Database migrations are not automatically reversed during rollback.
+Check database compatibility before rolling back.
+
+### Staging Verification
+
+The final deployment depends on the hosting details provided by the mentor.
+
+Login persistence will be tested after TL-114 is deployed.

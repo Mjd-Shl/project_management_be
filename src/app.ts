@@ -12,6 +12,8 @@ import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
 
+app.set("trust proxy", env.TRUST_PROXY_HOPS);
+
 const allowedOrigins = env.CORS_ORIGIN
   .split(",")
   .map((origin) => origin.trim())

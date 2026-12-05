@@ -9,7 +9,10 @@
     "lint": "eslint .",
     "predev": "node scripts/setup.mjs",
     "seed": "prisma db seed",
-    "seed:large": "tsx prisma/seed-large.ts"
+    "seed:large": "tsx prisma/seed-large.ts",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "migrate:deploy": "prisma migrate deploy"
   },
   "repository": {
     "type": "git",
