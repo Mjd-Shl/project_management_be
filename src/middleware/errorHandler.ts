@@ -1,9 +1,21 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import { HttpError } from "../errors/httpError";
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
+  }
+
+  // Errors we throw on purpose (404, 403, 409, ...)
+  if (err instanceof HttpError) {
+    res.status(err.status).json({
+      error: {
+        code: err.code,
+        message: err.message,
+      },
+    });
+    return;
   }
 
   if (err instanceof ZodError) {

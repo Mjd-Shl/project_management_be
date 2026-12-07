@@ -8,6 +8,9 @@ import { logger } from "./lib/logger";
 import healthRouter from "./routes/health";
 import authRouter from "./routes/auth";
 import meRouter from "./routes/me";
+import projectRouter from "./routes/project";
+import columnRouter from "./routes/column";
+import memberRouter from "./routes/member";
 import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
@@ -26,6 +29,9 @@ app.use(cookieParser());
 app.use("/api/v1", healthRouter);
 app.use("/api/v1", authRouter);
 app.use("/api/v1", meRouter);
+app.use("/api/v1", projectRouter);
+app.use("/api/v1", columnRouter);
+app.use("/api/v1", memberRouter);
 
 app.get("/", (_req, res) => {
   res.send("API is running");

@@ -1,0 +1,14 @@
+import { z } from "zod";
+
+export const projectMemberParamsSchema = z.object({
+  projectId: z.string().min(1),
+  userId: z.string().min(1),
+});
+
+export const addMemberSchema = z
+  .strictObject({
+    userId: z.string().min(1),
+    role: z.enum(["ADMIN", "MEMBER", "VIEWER"]).default("MEMBER"),
+  })
+
+export type AddMemberInput = z.infer<typeof addMemberSchema>;
