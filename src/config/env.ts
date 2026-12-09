@@ -21,18 +21,10 @@ const envSchema = z.object({
 
   JWT_SECRET: z.string().min(32),
 
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).optional(),
 
-  SMTP_HOST: optionalString,
-
-  SMTP_PORT: z.preprocess(
-    (value) => value === "" ? undefined : value,
-    z.coerce.number().int().min(1).max(65535).optional()
-  ),
-
-  SMTP_USER: optionalString,
-  SMTP_PASSWORD: optionalString,
-  SMTP_FROM: optionalString,
+  RESEND_API_KEY: optionalString,
+  EMAIL_FROM: optionalString,
 
   S3_ENDPOINT: optionalString,
   S3_REGION: optionalString,
