@@ -327,3 +327,239 @@ All demo accounts use the password: `password123`
 **Note:** Run the database seed script before using these accounts.
 
 These credentials are for local development and testing only. 
+## Staging Deployment (TL-111)
+
+### Hosting
+
+The API is hosted on Railway in the taskline-staging project
+with a PostgreSQL database.
+
+- API: https://api-production-87d37f94.up.railway.app
+- Frontend: https://taskline-staging.vercel.app
+
+Every merge to main triggers an automatic deployment.
+
+### Build and Start
+
+The project uses Node.js 24.
+
+Install dependencies and build:
+
+```sh
+npm ci --include=dev
+npm run build
+```
+
+Start the compiled API:
+
+```sh
+npm start
+```
+
+Railpack includes development dependencies during the build.
+The Prisma CLI is a production dependency so migrations
+can run on Railway.
+
+### Environment Variables
+
+| Variable | Purpose |
+| --- | --- |
+| NODE_ENV | Application environment |
+| PORT | API server port |
+| LOG_LEVEL | Logging level |
+| DATABASE_URL | PostgreSQL connection string |
+| JWT_SECRET | Secret for JWT access tokens |
+| CORS_ORIGIN | Allowed frontend origins |
+| TRUST_PROXY_HOPS | Number of trusted proxy hops |
+| RESEND_API_KEY | Email service API key |
+| EMAIL_FROM | Sender email address |
+| S3_ENDPOINT | Storage service URL |
+| S3_REGION | Storage region |
+| S3_BUCKET | Storage bucket name |
+| S3_ACCESS_KEY_ID | Storage access key |
+| S3_SECRET_ACCESS_KEY | Storage secret key |
+
+POSTGRES_DB and POSTGRES_USER and POSTGRES_PASSWORD
+and POSTGRES_PORT are used for local Docker setup.
+
+Railway uses NODE_ENV=production.
+
+All real secrets are stored in Railway environment settings
+and must never be committed to GitHub.
+
+Resend and S3 settings are optional until TL-124 and TL-129.
+
+### CORS and Cookies
+
+Railway allows the following frontend origins:
+
+```env
+CORS_ORIGIN=https://taskline-staging.vercel.app,http://localhost:5173
+```
+
+Vercel forwards /api requests to Railway so the browser
+uses the same site for authentication.
+
+The refresh cookie uses HttpOnly and Secure and SameSite=Lax.
+
+Trust proxy defaults to 1 in production and 0 locally.
+This helps rate limiting identify client IP addresses.
+
+### Database Migrations
+
+Railway runs the following pre-deploy command:
+
+```sh
+npx prisma migrate deploy
+```
+
+Migrations run automatically before the new version starts.
+The seed never runs automatically.
+
+### Manual Seed
+
+To create demo data on a local or disposable test database:
+
+```sh
+npm run seed
+```
+
+The seed deletes existing data and uses public demo passwords.
+It is blocked when NODE_ENV=production.
+
+For staging seed requests contact the mentor to agree on
+a safe approach. Do not disable the production protection.
+
+### Health Check
+
+Railway checks the following endpoint:
+
+https://api-production-87d37f94.up.railway.app/api/v1/health
+
+Expected response:
+
+```json
+{"status":"ok","database":"up"}
+```
+
+### Rollback
+
+1. Open the taskline-staging project in Railway
+2. Select the api service
+3. Open the Deployments tab
+4. Find the previous working deployment
+5. Open its menu and select Rollback or Redeploy
+6. Confirm the deployment
+7. Check the health endpoint again
+
+Database migrations are not automatically reversed.
+Check database compatibility before rolling back.
+
+Only authorized team members can perform a rollback.
+
+### Verification
+
+After merging the PR:
+
+- Check the Railway deployment logs
+- Confirm deployment within 10 minutes
+- Confirm database migrations succeed
+- Check the online health endpoint
+- Test registration through the Vercel address
+- Test refresh using the returned cookie
+- Test login persistence after the frontend login screens are ready
+
+### Deployment
+
+Use Node.js 24 and configure the environment variables on the staging host.
+
+Run the following commands to build the API:
+
+```sh
+npm ci --include=dev
+npm run build
+```
+
+Before starting the API:
+
+```sh
+npm run migrate:deploy
+npm start
+```
+
+Configure the staging host to automatically deploy from main.
+
+### Environment Variables
+
+| Variable | Purpose |
+| --- | --- |
+| JWT_SECRET | Secret for JWT access tokens |
+| TRUST_PROXY_HOPS | Number of trusted proxy hops |
+| SMTP_HOST | Email server address |
+| SMTP_PORT | Email server port |
+| SMTP_USER | Email username |
+| SMTP_PASSWORD | Email password |
+| SMTP_FROM | Sender email address |
+| S3_ENDPOINT | Storage service URL |
+| S3_REGION | Storage region |
+| S3_BUCKET | Storage bucket name |
+| S3_ACCESS_KEY_ID | Storage access key |
+| S3_SECRET_ACCESS_KEY | Storage secret key |
+
+Use NODE_ENV=production on staging.
+
+Keep all secrets in the hosting environment settings and never commit them to GitHub.
+
+### CORS
+
+Allow localhost and the staging frontend in CORS_ORIGIN.
+
+Example:
+
+```env
+CORS_ORIGIN=http://localhost:5173,https://app.example.com
+```
+
+The frontend and backend must use HTTPS and share the same site or use an API reverse proxy.
+
+Configure TRUST_PROXY_HOPS according to the actual hosting architecture.
+
+### Database
+
+Run migrations automatically before starting the API.
+
+Never run the seed automatically.
+
+The existing seed scripts delete data and must only be run manually on local or disposable test databases.
+
+### Health Check
+
+Check the health endpoint after deployment:
+
+```text
+https://api.example.com/api/v1/health
+```
+
+Expected response:
+
+```json
+{"status":"ok","database":"up"}
+```
+
+Replace the example domain with the real staging domain.
+
+### Rollback
+
+1. Check the deployment logs.
+2. Find the last working deployment.
+3. Redeploy the previous version using the hosting platform.
+4. Check the health endpoint again.
+
+Database migrations are not automatically reversed during rollback.
+Check database compatibility before rolling back.
+
+### Staging Verification
+
+The final deployment depends on the hosting details provided by the mentor.
+
+Login persistence will be tested after TL-114 is deployed.
