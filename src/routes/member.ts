@@ -1,0 +1,39 @@
+import { Router } from "express";
+import { addMember, getMembers, removeMember } from "../controllers/member";
+import { authenticate } from "../middleware/authenticate";
+import { requireProjectAccess } from "../middleware/projectGuard";
+import { validate } from "../middleware/validate";
+import {
+  addMemberSchema,
+  projectMemberParamsSchema,
+} from "../validators/member";
+import { projectParamsSchema } from "../validators/project";
+
+const router = Router();
+
+router.get(
+  "/projects/:projectId/members",
+  authenticate,
+  validate(projectParamsSchema, "params"),
+  requireProjectAccess("read"),
+  getMembers,
+);
+
+router.post(
+  "/projects/:projectId/members",
+  authenticate,
+  validate(projectParamsSchema, "params"),
+  requireProjectAccess("edit"),
+  validate(addMemberSchema, "body"),
+  addMember,
+);
+
+router.delete(
+  "/projects/:projectId/members/:userId",
+  authenticate,
+  validate(projectMemberParamsSchema, "params"),
+  requireProjectAccess("edit"),
+  removeMember,
+);
+
+export default router;
