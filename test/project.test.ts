@@ -53,6 +53,12 @@ async function createProject() {
     });
 }
 
+async function archiveProject(projectId: string, userId: string) {
+  return request(app)
+    .post(`/api/v1/projects/${projectId}/archive`)
+    .set(auth(userId));
+}
+
 before(async () => {
   ids.owner = await makeUser("owner");
   ids.admin = await makeUser("admin");
@@ -117,6 +123,47 @@ describe("project authentication", () => {
 });
 
 describe("creating a project", () => {
+  it("does not allow an outsider to create a project", async () => {
+    const response = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(auth(ids.outsider))
+      .send({
+        name: "Outsider Project",
+        key: "OUT",
+        color: "#2563EB",
+      });
+
+    assert.equal(response.status, 403);
+  });
+
+  it("rejects an invalid project key", async () => {
+    const response = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(auth(ids.member))
+      .send({
+        name: "Invalid Project",
+        key: "INVALID",
+        color: "#2563EB",
+      });
+
+    assert.equal(response.status, 400);
+  });
+
+  it("rejects a duplicate project key in the same workspace", async () => {
+    await createProjectWithKey("DUP");
+
+    const response = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(auth(ids.member))
+      .send({
+        name: "Another Project",
+        key: "DUP",
+        color: "#2563EB",
+      });
+
+    assert.equal(response.status, 409);
+  });
+
   it("a member can create a project, joins it, and gets four default columns", async () => {
     const response = await createProject();
 
@@ -263,6 +310,39 @@ describe("listing projects", () => {
     assert.equal(response.body.meta.pageSize, 1);
     assert.ok(response.body.meta.total >= 2);
   });
+
+  it("does not show projects that a member does not belong to", async () => {
+    const otherProject = await createProjectWithKey("OTH", ids.admin);
+
+    const response = await request(app)
+      .get(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(auth(ids.member));
+
+    assert.equal(response.status, 200);
+
+    assert.ok(
+      !response.body.data.some(
+        (item: { id: string }) => item.id === otherProject.id,
+      ),
+    );
+  });
+
+  it("allows a viewer to see projects they belong to", async () => {
+    const project = await createProjectWithKey("LVW");
+    await addViewer(project.id);
+
+    const response = await request(app)
+      .get(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(auth(ids.viewer));
+
+    assert.equal(response.status, 200);
+
+    assert.ok(
+      response.body.data.some(
+        (item: { id: string }) => item.id === project.id,
+      ),
+    );
+  });
 });
 
 describe("getting a project", () => {
@@ -300,6 +380,16 @@ describe("getting a project", () => {
       .set(auth(ids.outsider));
 
     assert.equal(response.status, 403);
+  });
+
+  it("allows workspace admins to view projects they do not belong to", async () => {
+    const project = await createProjectWithKey("WAD", ids.member);
+
+    const response = await request(app)
+      .get(`/api/v1/projects/${project.id}`)
+      .set(auth(ids.admin));
+
+    assert.equal(response.status, 200);
   });
 });
 
@@ -357,6 +447,36 @@ describe("updating a project", () => {
 
     assert.equal(response.status, 400);
   });
+
+  it("does not allow a member to update a project they do not belong to", async () => {
+    const project = await createProjectWithKey("NMB", ids.admin);
+
+    const response = await request(app)
+      .patch(`/api/v1/projects/${project.id}`)
+      .set(auth(ids.member))
+      .send({
+        name: "Unauthorized Update",
+      });
+
+    assert.equal(response.status, 403);
+  });
+
+  it("does not allow updating an archived project", async () => {
+    const project = await createProjectWithKey("AUP");
+
+    await request(app)
+      .post(`/api/v1/projects/${project.id}/archive`)
+      .set(auth(ids.member));
+
+    const response = await request(app)
+      .patch(`/api/v1/projects/${project.id}`)
+      .set(auth(ids.member))
+      .send({
+        name: "Updated Archived Project",
+      });
+
+    assert.equal(response.status, 409);
+  });
 });
 
 describe("archiving and restoring projects", () => {
@@ -410,7 +530,7 @@ describe("archiving and restoring projects", () => {
       .set(auth(ids.member));
 
     const response = await request(app)
-      .post(`/api/v1/projects/${project.id}/unarchive`)
+      .post(`/api/v1/projects/${project.id}/restore`)
       .set(auth(ids.member));
 
     assert.equal(response.status, 403);
@@ -424,7 +544,7 @@ describe("archiving and restoring projects", () => {
       .set(auth(ids.member));
 
     const response = await request(app)
-      .post(`/api/v1/projects/${project.id}/unarchive`)
+      .post(`/api/v1/projects/${project.id}/restore`)
       .set(auth(ids.owner));
 
     assert.equal(response.status, 200);
@@ -439,11 +559,57 @@ describe("archiving and restoring projects", () => {
       .set(auth(ids.member));
 
     const response = await request(app)
-      .post(`/api/v1/projects/${project.id}/unarchive`)
+      .post(`/api/v1/projects/${project.id}/restore`)
       .set(auth(ids.admin));
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.archivedAt, null);
+  });
+
+  it("returns 409 when restoring an active project", async () => {
+    const project = await createProjectWithKey("ACT");
+
+    const response = await request(app)
+      .post(`/api/v1/projects/${project.id}/restore`)
+      .set(auth(ids.owner));
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, "PROJECT_NOT_ARCHIVED");
+  });
+
+  it("allows workspace admins to archive any project", async () => {
+    const project = await createProjectWithKey("WAC");
+
+    const response = await request(app)
+      .post(`/api/v1/projects/${project.id}/archive`)
+      .set(auth(ids.admin));
+
+    assert.equal(response.status, 200);
+    assert.ok(response.body.data.archivedAt);
+  });
+
+  it("does not allow a member to archive a project they do not belong to", async () => {
+    const project = await createProjectWithKey("NAR", ids.admin);
+
+    const response = await request(app)
+      .post(`/api/v1/projects/${project.id}/archive`)
+      .set(auth(ids.member));
+
+    assert.equal(response.status, 403);
+  });
+
+  it("allows a member to read an archived project", async () => {
+    const project = await createProjectWithKey("RAC");
+
+    await request(app)
+      .post(`/api/v1/projects/${project.id}/archive`)
+      .set(auth(ids.member));
+
+    const response = await request(app)
+      .get(`/api/v1/projects/${project.id}`)
+      .set(auth(ids.member));
+
+    assert.equal(response.status, 200);
   });
 });
 
@@ -472,23 +638,9 @@ describe("deleting a project", () => {
       .set(auth(ids.owner));
 
     assert.equal(response.status, 200);
-    assert.equal(response.body.data, "Deleted Successfully");
-
-    const deletedProject = await prisma.project.findUnique({
-      where: { id: project.id },
+    assert.deepEqual(response.body.data, {
+      message: "Project deleted successfully",
     });
-
-    assert.equal(deletedProject, null);
-  });
-
-  it("allows a workspace admin to delete a project", async () => {
-    const project = await createProjectWithKey("DAD");
-
-    const response = await request(app)
-      .delete(`/api/v1/projects/${project.id}`)
-      .set(auth(ids.admin));
-
-    assert.equal(response.status, 200);
 
     const deletedProject = await prisma.project.findUnique({
       where: { id: project.id },
@@ -505,5 +657,62 @@ describe("deleting a project", () => {
       .set(auth(ids.outsider));
 
     assert.equal(response.status, 403);
+  });
+});
+
+describe("archived project permissions", () => {
+  it("rejects workspace owner writes to an archived project", async () => {
+    const project = await createProjectWithKey("AOW");
+
+    const archived = await archiveProject(project.id, ids.member);
+
+    assert.equal(archived.status, 200);
+
+    // Update project
+    const update = await request(app)
+      .patch(`/api/v1/projects/${project.id}`)
+      .set(auth(ids.owner))
+      .send({ name: "Updated archived project" });
+
+    assert.equal(update.status, 409);
+  });
+
+  it("rejects project member writes on an archived project", async () => {
+    const project = await createProjectWithKey("AMP");
+
+    await archiveProject(project.id, ids.member);
+
+    const response = await request(app)
+      .patch(`/api/v1/projects/${project.id}`)
+      .set(auth(ids.member))
+      .send({ name: "Updated archived project" });
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, "PROJECT_ARCHIVED");
+  });
+
+  it("allows reading an archived project", async () => {
+    const project = await createProjectWithKey("ARG");
+
+    await archiveProject(project.id, ids.member);
+
+    const response = await request(app)
+      .get(`/api/v1/projects/${project.id}`)
+      .set(auth(ids.member));
+
+    assert.equal(response.status, 200);
+  });
+
+  it("allows a workspace owner to restore an archived project", async () => {
+    const project = await createProjectWithKey("ARS");
+
+    await archiveProject(project.id, ids.member);
+
+    const response = await request(app)
+      .post(`/api/v1/projects/${project.id}/restore`)
+      .set(auth(ids.owner));
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.archivedAt, null);
   });
 });

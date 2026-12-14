@@ -1,11 +1,17 @@
 import { Router } from "express";
-import { addMember, getMembers, removeMember } from "../controllers/member";
+import {
+  addMember,
+  getMembers,
+  removeMember,
+  updateMemberRole,
+} from "../controllers/member";
 import { authenticate } from "../middleware/authenticate";
 import { requireProjectAccess } from "../middleware/projectGuard";
 import { validate } from "../middleware/validate";
 import {
   addMemberSchema,
   projectMemberParamsSchema,
+  updateMemberRoleSchema,
 } from "../validators/member";
 import { projectParamsSchema } from "../validators/project";
 
@@ -34,6 +40,15 @@ router.delete(
   validate(projectMemberParamsSchema, "params"),
   requireProjectAccess("edit"),
   removeMember,
+);
+
+router.patch(
+  "/projects/:projectId/members/:userId",
+  authenticate,
+  validate(projectParamsSchema, "params"),
+  validate(updateMemberRoleSchema, "body"),
+  requireProjectAccess("edit"),
+  updateMemberRole,
 );
 
 export default router;

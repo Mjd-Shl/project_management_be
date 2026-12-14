@@ -255,6 +255,14 @@ export const archiveProject = async (projectId: string, access: Access) => {
 };
 
 export const unarchiveProject = async (projectId: string, access: Access) => {
+  const project = await prisma.project.findFirstOrThrow({
+    where: { id: projectId },
+    select: projectSelect,
+  });
+  
+  if (!project.archivedAt) {
+    throw conflict("PROJECT_NOT_ARCHIVED","Project is not archived",);
+  }
   const row = await prisma.project.update({
     where: { id: projectId },
     data: { archivedAt: null },

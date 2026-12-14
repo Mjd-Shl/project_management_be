@@ -90,6 +90,20 @@ async function removeMember(
     .set(auth(requesterId));
 }
 
+async function updateMemberRole(
+  targetUserId: string,
+  role: "ADMIN" | "MEMBER" | "VIEWER",
+  requesterId = ids.member,
+) {
+  return request(app)
+    .patch(
+      `/api/v1/projects/${projectId}/members/${targetUserId}`,
+    )
+    .set(auth(requesterId))
+    .send({ role });
+}
+
+
 before(async () => {
   ids.owner = await makeUser("owner");
   ids.member = await makeUser("member");
@@ -284,8 +298,10 @@ describe("removing project members", () => {
   it("removes an existing project member", async () => {
     const response = await removeMember(ids.target);
 
-    assert.equal(response.status, 200, JSON.stringify(response.body));
-    assert.equal(response.body.data, "Deleted Successfully");
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.data, {
+      message: "Member removed successfully",
+    });
 
     const membersResponse = await getMembers();
 
@@ -313,3 +329,85 @@ describe("removing project members", () => {
     assert.equal(response.status, 403);
   });
 });
+
+describe("updating project member roles", () => {
+  it("changes a member role without deleting the membership", async () => {
+    // Add target as a project MEMBER.
+    const added = await addMember(ids.target);
+
+    assert.equal(added.status, 201);
+
+    const before = await prisma.projectMember.findUniqueOrThrow({
+      where: {
+        projectId_userId: {
+          projectId,
+          userId: ids.target,
+        },
+      },
+    });
+
+    // Change the role from MEMBER to VIEWER.
+    const response = await updateMemberRole(
+      ids.target,
+      "VIEWER",
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.data.role, "VIEWER");
+
+    // Verify that the same membership still exists.
+    const after = await prisma.projectMember.findUniqueOrThrow({
+      where: {
+        projectId_userId: {
+          projectId,
+          userId: ids.target,
+        },
+      },
+    });
+
+    assert.equal(after.id, before.id);
+    assert.equal(after.role, "VIEWER");
+  });
+
+  it("returns 404 when updating a user who is not a project member", async () => {
+    const response = await updateMemberRole(
+      ids.outsider,
+      "VIEWER",
+    );
+
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, "NOT_FOUND");
+  });
+
+  it("rejects a viewer from changing member roles", async () => {
+    const response = await updateMemberRole(
+      ids.member,
+      "VIEWER",
+      ids.viewer,
+    );
+
+    assert.equal(response.status, 403);
+  });
+
+  it("rejects an invalid project role", async () => {
+    const response = await request(app)
+      .patch(
+        `/api/v1/projects/${projectId}/members/${ids.member}`,
+      )
+      .set(auth(ids.member))
+      .send({ role: "OWNER" });
+
+    assert.equal(response.status, 400);
+  });
+
+  it("prevents the last project ADMIN from being demoted", async () => {
+    const response = await updateMemberRole(
+      ids.member,
+      "MEMBER",
+    );
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, "LAST_PROJECT_ADMIN");
+  });
+});
+

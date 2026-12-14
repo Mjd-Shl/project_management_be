@@ -75,7 +75,7 @@ router.post(
 
 // restore: owners and admins only.
 router.post(
-  "/projects/:projectId/unarchive",
+  "/projects/:projectId/restore",
   authenticate,
   validate(projectParamsSchema, "params"),
   requireProjectAccess("unarchive"),

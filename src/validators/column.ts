@@ -5,11 +5,11 @@ export const columnParamsSchema = z.object({
   columnId: z.string().min(1),
 });
 
-export const columnNameSchema = z.strictObject({
+export const columnNameSchema = z.object({
   name: z.string().trim().min(1).max(100),
 });
 
-export const reorderColumnsSchema = z.strictObject({
+export const reorderColumnsSchema = z.object({
   columnIds: z.array(z.string().min(1)).min(1),
 });
 

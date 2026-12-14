@@ -5,10 +5,13 @@ export const projectMemberParamsSchema = z.object({
   userId: z.string().min(1),
 });
 
-export const addMemberSchema = z
-  .strictObject({
-    userId: z.string().min(1),
-    role: z.enum(["ADMIN", "MEMBER", "VIEWER"]).default("MEMBER"),
-  })
+export const addMemberSchema = z.object({
+  userId: z.string().min(1),
+  role: z.enum(["ADMIN", "MEMBER", "VIEWER"]).default("MEMBER"),
+});
+
+export const updateMemberRoleSchema = z.strictObject({
+  role: z.enum(["ADMIN", "MEMBER", "VIEWER"]),
+});
 
 export type AddMemberInput = z.infer<typeof addMemberSchema>;

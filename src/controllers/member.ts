@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import * as memberServices from "../services/member";
-import { projectOf } from "../utils/locals";
+import { projectAccessOf, projectOf, userIdOf } from "../utils/locals";
 import { AddMemberInput } from "../validators/member";
 
 type ProjectParams = {
@@ -19,7 +19,7 @@ export const getMembers: RequestHandler<ProjectParams> = async (
 ) => {
   try {
     const members = await memberServices.listMembers(req.params.projectId);
-    res.status(200).json({ status: true, data: members });
+    res.status(200).json({ data: members });
   } catch (err) {
     next(err);
   }
@@ -35,7 +35,7 @@ export const addMember: RequestHandler<ProjectParams> = async (
       projectOf(res),
       req.body as AddMemberInput,
     );
-    res.status(201).json({ status: true, data: member });
+    res.status(201).json({ data: member });
   } catch (err) {
     next(err);
   }
@@ -49,8 +49,30 @@ export const removeMember: RequestHandler<ProjectMemberParams> = async (
   try {
     const { projectId, userId } = req.params;
     await memberServices.removeMember(projectId, userId);
-    res.status(200).json({ status: true, data: "Deleted Successfully" });
+    res.status(200).json({ data: { message: "Member removed successfully" } });
   } catch (err) {
     next(err);
+  }
+};
+
+export const updateMemberRole: RequestHandler<ProjectMemberParams> = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const { projectId, userId } = req.params;
+
+    const updatedMember = await memberServices.updateMemberRole(
+      projectId,
+      userId,
+      req.body.role,
+      userIdOf(res),
+      projectAccessOf(res),
+    );
+
+    res.status(200).json({ data: updatedMember });
+  } catch (error) {
+    next(error);
   }
 };

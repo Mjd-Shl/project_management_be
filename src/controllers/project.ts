@@ -3,7 +3,7 @@ import * as projectServices from "../services/project";
 import {
   CreateProjectInput,
   listProjectsQuerySchema,
-  UpdateProjectInput
+  UpdateProjectInput,
 } from "../validators/project";
 import { projectAccessOf, userIdOf, workspaceRoleOf } from "../utils/locals";
 
@@ -31,7 +31,6 @@ export const getAllProjects: RequestHandler<WorkspaceParams> = async (
       query,
     );
     res.status(200).json({
-      status: true,
       data: items,
       meta: { page: query.page, pageSize: query.pageSize, total },
     });
@@ -47,9 +46,11 @@ export const getProjectById: RequestHandler<ProjectParams> = async (
 ) => {
   try {
     const { projectId } = req.params;
-    const project = await projectServices.getProjectById(projectId, projectAccessOf(res));
+    const project = await projectServices.getProjectById(
+      projectId,
+      projectAccessOf(res),
+    );
     res.status(200).json({
-      status: true,
       data: project,
     });
   } catch (err) {
@@ -71,7 +72,6 @@ export const createProject: RequestHandler<WorkspaceParams> = async (
       req.body as CreateProjectInput,
     );
     res.status(201).json({
-      status: true,
       data: project,
     });
   } catch (err) {
@@ -92,7 +92,6 @@ export const updateProject: RequestHandler<ProjectParams> = async (
       projectAccessOf(res),
     );
     res.status(200).json({
-      status: true,
       data: updatedProject,
     });
   } catch (err) {
@@ -109,8 +108,7 @@ export const deleteProject: RequestHandler<ProjectParams> = async (
     const { projectId } = req.params;
     await projectServices.deleteProject(projectId);
     res.status(200).json({
-      status: true,
-      data: "Deleted Successfully",
+      data: { "message": "Project deleted successfully"}
     });
   } catch (err) {
     next(err);
@@ -124,9 +122,11 @@ export const archiveProject: RequestHandler<ProjectParams> = async (
 ) => {
   try {
     const { projectId } = req.params;
-    const archivedProject = await projectServices.archiveProject(projectId, projectAccessOf(res));
+    const archivedProject = await projectServices.archiveProject(
+      projectId,
+      projectAccessOf(res),
+    );
     res.status(200).json({
-      status: true,
       data: archivedProject,
     });
   } catch (err) {
@@ -141,9 +141,11 @@ export const unarchiveProject: RequestHandler<ProjectParams> = async (
 ) => {
   try {
     const { projectId } = req.params;
-    const unarchivedProject = await projectServices.unarchiveProject(projectId, projectAccessOf(res));
+    const unarchivedProject = await projectServices.unarchiveProject(
+      projectId,
+      projectAccessOf(res),
+    );
     res.status(200).json({
-      status: true,
       data: unarchivedProject,
     });
   } catch (err) {

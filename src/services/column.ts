@@ -13,6 +13,9 @@ export const columnSelect = {
   name: true,
   position: true,
   isDone: true,
+  projectId: true,
+  createdAt: true,
+  updatedAt: true,
 } as const;
 
 export const columnsOf = async (projectId: string) => {
@@ -108,10 +111,25 @@ export const deleteColumn = async (
           );
         }
 
+        const taskCount = await tx.task.count({
+          where: {
+            columnId,
+            projectId,
+          },
+        });
+
+        if (taskCount > 0 && !moveTasksTo) {
+          throw conflict(
+            "COLUMN_HAS_TASKS",
+            "Cannot delete a column that contains tasks",
+          );
+        }
+        
         const tasks = await tx.task.findMany({
           where: { columnId },
           select: { id: true, position: true },
         });
+
         if (tasks.length > 0) {
           if (!moveTasksTo) {
             throw conflict(
@@ -148,7 +166,7 @@ export const deleteColumn = async (
           const now = new Date();
           await Promise.all(
             [...tasks].sort(byPosition).map((task, i) =>
-              tx.task.update({
+              tx.task.updateMany({
                 where: { id: task.id },
                 data: {
                   columnId: target.id,

@@ -1,6 +1,7 @@
 import { RequestHandler } from "express";
 import { prisma } from "../services/database";
 import { Access } from "../utils/projectAccess";
+import { conflict, forbidden, notFound } from "../errors/httpError";
 
 type ProjectParams = {
   projectId: string;
@@ -29,11 +30,7 @@ export const requireProjectAccess = (
       });
 
       if (!project) {
-        res.status(404).json({
-          status: false,
-          message: "Project not found",
-        });
-        return;
+         throw notFound("PROJECT_NOT_FOUND", "Project not found");
       }
 
       // Make the project available to controllers and services.
@@ -48,16 +45,27 @@ export const requireProjectAccess = (
       });
 
       if (!workspaceMember) {
-        res.status(403).json({
-          status: false,
-          message: "You don't have access to this workspace",
-        });
-        return;
+        throw forbidden("You don't have access to this workspace");
       }
 
       const workspaceRole = workspaceMember.role;
 
-      // 3. Check project membership
+      // 3. Reject writes to archived projects for EVERY role.
+      // Reading, restoring and deleting are still allowed.
+      const allowedOnArchivedProject = [
+        "read",
+        "unarchive",
+        "delete",
+      ].includes(permission);
+
+      if (project.archivedAt !== null && !allowedOnArchivedProject) {
+        throw conflict(
+          "PROJECT_ARCHIVED",
+          "Archived project cannot be modified",
+        );
+      }
+
+      // 4. Check project membership
       const projectMember = await prisma.projectMember.findFirst({
         where: {
           projectId,
@@ -76,47 +84,33 @@ export const requireProjectAccess = (
       const isWorkspaceAdmin =
         workspaceRole === "OWNER" || workspaceRole === "ADMIN";
 
+      // 5. Workspace owners/admins have full project access
       if (isWorkspaceAdmin) {
         next();
         return;
       }
 
-      // 4. Only workspace owners/admins can delete or restore
+      // 6. Only workspace owners/admins can delete or restore
       if (permission === "delete" || permission === "unarchive") {
-        res.status(403).json({
-          status: false,
-          message: "You don't have permission to perform this action",
-        });
-        return;
+        throw forbidden("You don't have permission to perform this action");
       }
 
+      // 7. Other users must be project members
       if (!projectMember) {
-        res.status(403).json({
-          status: false,
-          message: "You are not a member of this project",
-        });
-        return;
+        throw forbidden("You are not a member of this project");
       }
 
-      // Viewer can read only, and cannot edit or archive
+      // 8. Viewer can read only, and cannot edit or archive
       if (
         projectMember.role === "VIEWER" &&
         (permission === "edit" || permission === "archive")
       ) {
-        res.status(403).json({
-          status: false,
-          message: "You have read-only access to this project",
-        });
-        return;
+        throw forbidden("You have read-only access to this project");
       }
 
       if(project.archivedAt && !["read", "unarchive", "delete"].includes(permission)
       ){
-        res.status(409).json({
-          status: false,
-          message: "Archived project cannot be modified",
-        });
-        return;
+        throw conflict("PROJECT_ARCHIVED","Archived project cannot be modified");
       }
       next();
     } catch (error) {
@@ -140,11 +134,7 @@ export const requireWorkspaceAccess: RequestHandler<{
     });
 
     if (!membership) {
-      res.status(403).json({
-        status: false,
-        message: "You don't have access to this workspace",
-      });
-      return;
+      throw forbidden("You don't have access to this workspace");
     }
     res.locals.workspaceRole = membership.role;
     next();

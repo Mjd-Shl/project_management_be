@@ -194,6 +194,23 @@ describe("listing columns", () => {
 });
 
 describe("adding a column", () => {
+  it("rejects an empty column name", async () => {
+    const response = await request(app)
+      .post(`/api/v1/projects/${projectId}/columns`)
+      .set(auth(ids.member))
+      .send({ name: "" });
+
+    assert.equal(response.status, 400);
+  });
+
+  it("does not allow an outsider to add a column", async () => {
+    const response = await request(app)
+      .post(`/api/v1/projects/${projectId}/columns`)
+      .set(auth(ids.outsider))
+      .send({ name: "Blocked" });
+
+    assert.equal(response.status, 403);
+  });
   it("allows a project member to add a column at the end", async () => {
     const response = await request(app)
       .post(`/api/v1/projects/${projectId}/columns`)
@@ -226,7 +243,23 @@ describe("renaming a column", () => {
     assert.equal(response.status, 200, JSON.stringify(response.body));
     assert.equal(response.body.data.name, "Backlog");
   });
+  it("rejects an empty column name", async () => {
+    const response = await request(app)
+      .patch(`/api/v1/projects/${projectId}/columns/${columns.todo}`)
+      .set(auth(ids.member))
+      .send({ name: "" });
 
+    assert.equal(response.status, 400);
+  });
+
+  it("does not allow an outsider to rename a column", async () => {
+    const response = await request(app)
+      .patch(`/api/v1/projects/${projectId}/columns/${columns.todo}`)
+      .set(auth(ids.outsider))
+      .send({ name: "Unauthorized" });
+
+    assert.equal(response.status, 403);
+  });
   it("allows renaming the Done column", async () => {
     const response = await request(app)
       .patch(`/api/v1/projects/${projectId}/columns/${columns.done}`)
@@ -327,7 +360,6 @@ describe("reordering columns", () => {
     assert.equal(response.body.error.code, "INVALID_COLUMN_ORDER");
   });
 });
-
 describe("deleting a column", () => {
   it("deletes an empty column", async () => {
     const response = await request(app)
@@ -335,8 +367,9 @@ describe("deleting a column", () => {
       .set(auth(ids.member));
 
     assert.equal(response.status, 200, JSON.stringify(response.body));
-    assert.equal(response.body.data, "Deleted Successfully");
-
+    assert.deepEqual(response.body.data, {
+      message: "Column deleted successfully",
+    });
     const listResponse = await getColumns();
 
     assert.equal(
@@ -346,7 +379,13 @@ describe("deleting a column", () => {
       false,
     );
   });
+  it("does not allow an outsider to delete a column", async () => {
+    const response = await request(app)
+      .delete(`/api/v1/projects/${projectId}/columns/${columns.inReview}`)
+      .set(auth(ids.outsider));
 
+    assert.equal(response.status, 403);
+  });
   it("does not allow deleting the Done column", async () => {
     const response = await request(app)
       .delete(`/api/v1/projects/${projectId}/columns/${columns.done}`)

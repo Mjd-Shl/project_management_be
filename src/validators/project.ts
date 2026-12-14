@@ -1,26 +1,25 @@
 import { z } from "zod";
 import { hexColour, PROJECT_KEY } from "./common";
 
-export const workspaceParamsSchema = z.strictObject({
+export const workspaceParamsSchema = z.object({
   workspaceId: z.string().min(1),
 });
 
-export const projectParamsSchema = z.strictObject({
+export const projectParamsSchema = z.object({
   projectId: z.string().min(1),
 });
 
 const projectName = z.string().trim().min(2).max(100);
 
-export const createProjectSchema = z
-  .strictObject({
-    name: projectName,
-    key: z.string().regex(PROJECT_KEY, "Key must be 2-5 capital letters (A-Z)"),
-    color: hexColour,
-    description: z.string().trim().max(2000).nullish(),
-  })
+export const createProjectSchema = z.object({
+  name: projectName,
+  key: z.string().regex(PROJECT_KEY, "Key must be 2-5 capital letters (A-Z)"),
+  color: hexColour,
+  description: z.string().trim().max(2000).nullish(),
+});
 
 export const updateProjectSchema = z
-  .strictObject({
+  .object({
     name: projectName.optional(),
     color: hexColour.optional(),
     description: z.string().trim().max(2000).nullable().optional(),
@@ -30,7 +29,7 @@ export const updateProjectSchema = z
   });
 
 // GET /workspaces/:workspaceId/projects?page=1&pageSize=20&archived=false
-export const listProjectsQuerySchema = z.strictObject({
+export const listProjectsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   archived: z

@@ -19,7 +19,7 @@ export const getColumns: RequestHandler<ProjectParams> = async (
 ) => {
   try {
     const columns = await columnServices.listColumns(req.params.projectId);
-    res.status(200).json({ status: true, data: columns });
+    res.status(200).json({ data: columns });
   } catch (err) {
     next(err);
   }
@@ -35,7 +35,7 @@ export const addColumn: RequestHandler<ProjectParams> = async (
       req.params.projectId,
       (req.body as { name: string }).name,
     );
-    res.status(201).json({ status: true, data: column });
+    res.status(201).json({ data: column });
   } catch (err) {
     next(err);
   }
@@ -52,7 +52,7 @@ export const reorderColumns: RequestHandler<ProjectParams> = async (
       req.params.projectId,
       columnIds,
     );
-    res.status(200).json({ status: true, data: columns });
+    res.status(200).json({ data: columns });
   } catch (err) {
     next(err);
   }
@@ -70,7 +70,7 @@ export const renameColumn: RequestHandler<ColumnParams> = async (
       columnId,
       (req.body as { name: string }).name,
     );
-    res.status(200).json({ status: true, data: column });
+    res.status(200).json({ data: column });
   } catch (err) {
     next(err);
   }
@@ -90,7 +90,7 @@ export const deleteColumn: RequestHandler<ColumnParams> = async (
       moveTasksTo,
       userIdOf(res),
     );
-    res.status(200).json({ status: true, data: "Deleted Successfully" });
+    res.status(200).json({ data: { "message": "Column deleted successfully"} });
   } catch (err) {
     next(err);
   }
