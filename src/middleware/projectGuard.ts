@@ -25,7 +25,7 @@ export const requireProjectAccess = (
       // 1. Check whether the project exists
       const project = await prisma.project.findUnique({
         where: { id: projectId },
-        select: { id: true, workspaceId: true },
+        select: { id: true, workspaceId: true, archivedAt: true },
       });
 
       if (!project) {
@@ -110,6 +110,14 @@ export const requireProjectAccess = (
         return;
       }
 
+      if(project.archivedAt && !["read", "unarchive", "delete"].includes(permission)
+      ){
+        res.status(409).json({
+          status: false,
+          message: "Archived project cannot be modified",
+        });
+        return;
+      }
       next();
     } catch (error) {
       next(error);

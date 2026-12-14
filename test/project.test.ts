@@ -250,8 +250,8 @@ describe("listing projects", () => {
   });
 
   it("supports pagination", async () => {
-    await createProjectWithKey("PG1");
-    await createProjectWithKey("PG2");
+    await createProjectWithKey("PGA");
+    await createProjectWithKey("PGB");
 
     const response = await request(app)
       .get(`/api/v1/workspaces/${workspaceId}/projects?page=1&pageSize=1`)
