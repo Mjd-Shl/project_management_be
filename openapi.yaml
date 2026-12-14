@@ -1187,6 +1187,35 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+    delete:
+      summary: Delete a project
+      operationId: deleteProject
+      responses:
+        '200':
+          description: Project deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Project deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /projects/{projectId}/archive:
     parameters:
       - name: projectId
@@ -1272,6 +1301,154 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  
+  /projects/{projectId}/members:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get project members
+      description: Returns all members belonging to a project.
+      responses:
+        '200':
+          description: Members retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - data
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProjectMember'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      summary: Add a member to a project
+      operationId: addProjectMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddProjectMemberRequest'
+            example:
+              userId: cmhuser456
+              role: MEMBER
+      responses:
+        '201':
+          description: Member added successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - data
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ProjectMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  
+  /projects/{projectId}/members/{userId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Update a project member's role
+      description: Changes the role of an existing project member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProjectMemberRoleRequest'
+            example:
+              role: ADMIN
+      responses:
+        '200':
+          description: Member role updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ProjectMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      summary: Remove a member from a project
+      description: Removes an existing member from the project.
+      responses:
+        '200':
+          description: Member removed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - data
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  data:
+                    type: string
+                    example: Deleted Successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /projects/{projectId}/columns:
     parameters:
       - name: projectId
@@ -1361,7 +1538,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
-  /projects/{projectId}/columns/reorder:
+  /projects/{projectId}/columns/order:
     parameters:
       - name: projectId
         in: path
@@ -1378,7 +1555,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ReorderColumnsRequest'
             example:
-              orderedColumnIds:
+              columnIds:
                 - cmhcolumn456
                 - cmhcolumn123
                 - cmhcolumn789
@@ -2783,6 +2960,55 @@ components:
           type: string
           format: date-time
           example: '2026-11-27T10:00:00Z'
+   
+    ProjectMember:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [ ADMIN, MEMBER, VIEWER]
+          example: MEMBER
+        joinedAt:
+          type: string
+          format: date-time
+          example: '2026-12-14T10:00:00Z'
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+              example: cmxuser123
+            name:
+              type: string
+              example: John Doe
+            avatarUrl:
+              type: string
+              nullable: true
+              example: https://example.com/avatar.png
+
+    AddProjectMemberRequest:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: string
+          example: cmxuser123
+        role:
+          type: string
+          enum: [ ADMIN, MEMBER, VIEWER]
+          default: MEMBER
+          example: MEMBER
+
+    UpdateProjectMemberRoleRequest:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          type: string
+          enum: [ ADMIN, MEMBER, VIEWER]
+          example: ADMIN
 
     Task:
       type: object
@@ -3073,9 +3299,9 @@ components:
 
     ReorderColumnsRequest:
       type: object
-      required: [orderedColumnIds]
+      required: [columnIds]
       properties:
-        orderedColumnIds:
+        columnIds:
           type: array
           minItems: 1
           uniqueItems: true

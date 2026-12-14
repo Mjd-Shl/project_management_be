@@ -86,6 +86,7 @@ model ChecklistItem {
   /// Fractional indexing relies on byte-wise ordering of position keys.
   /// PostgreSQL's C collation ensures the expected order:  
   /// -- 0-9, A-Z, a-z
+  /// A move updates only this row.
   position  String 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

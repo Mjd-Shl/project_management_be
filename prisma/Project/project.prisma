@@ -47,6 +47,7 @@ model Column {
   /// Fractional indexing relies on byte-wise ordering of position keys.
   /// PostgreSQL's C collation ensures the expected order:  
   /// -- 0-9, A-Z, a-z
+  /// A move updates only this row.
   position  String   
   isDone    Boolean  @default(false) @map("is_done") // true for the "Done" column of every new project
   createdAt DateTime @default(now()) @map("created_at")
