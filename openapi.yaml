@@ -252,7 +252,7 @@ paths:
   /auth/forgot-password:
     post:
       summary: Request a password reset
-      description: Allows a user to request a password reset email by providing their registered email address. If an account exists, the backend sends an email containing a password reset link. The response does not reveal whether the email address is registered.
+      description: Requests a password reset email. Valid requests return the same response for registered and unregistered addresses. Requests are rate limited.
       operationId: forgotPassword
       security: []
       requestBody:
@@ -292,11 +292,13 @@ paths:
                  message: If an account exists, a password reset email has been sent
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          description: Too many password reset requests
 
   /auth/reset-password:
     post:
       summary: Reset user password
-      description: Reset the user's password using the token received by email.
+      description: Resets the password using a single-use token that expires after one hour. A successful reset revokes all existing refresh tokens and invalidates outstanding reset tokens. Invalid, expired or used tokens return INVALID_RESET_TOKEN.
       operationId: resetPassword
       security: []
       requestBody:
@@ -342,6 +344,9 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Too many password reset attempts
+
   /me:
     get:
       summary: Get current user
@@ -697,6 +702,7 @@ paths:
           type: string
     get:
       summary: List workspace invitations
+      description: Returns paginated, unexpired pending invitations with sender information. Only workspace owners and admins may access this list.
       operationId: listWorkspaceInvitations
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -725,10 +731,18 @@ paths:
                     role: MEMBER
                     status: PENDING
                     createdAt: '2026-11-27T10:00:00Z'
+                    workspaceId: cmhworkspace123
+                    expiresAt: '2026-12-04T10:00:00Z'
+                    invitedBy:
+                      id: cmhuser123
+                      name: Alice
+                      email: alice@example.com
                 meta:
                   page: 1
                   pageSize: 20
                   total: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -738,6 +752,7 @@ paths:
 
     post:
       summary: Invite a member to a workspace
+      description: Owners may invite admins and members. Admins may invite members only. Invitations expire after seven days. Duplicate active invitations and existing members are rejected.
       operationId: inviteWorkspaceMember
       requestBody:
         required: true
@@ -766,6 +781,12 @@ paths:
                   role: MEMBER
                   status: PENDING
                   createdAt: '2026-11-27T10:00:00Z'
+                  workspaceId: cmhworkspace123
+                  expiresAt: '2026-12-04T10:00:00Z'
+                  invitedBy:
+                    id: cmhuser123
+                    name: Alice
+                    email: alice@example.com
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -776,6 +797,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '502':
+          description: Invitation saved but email delivery failed. Use resend to retry.
 
   /workspaces/{workspaceId}/invitations/{invitationId}/resend:
     parameters:
@@ -791,6 +814,7 @@ paths:
           type: string
     post:
       summary: Resend a workspace invitation
+      description: Generates a new token and seven-day expiration, invalidating the old link. Accepted or cancelled invitations, duplicate active invitations and existing members are rejected.
       operationId: resendWorkspaceInvitation
       responses:
         '200':
@@ -810,6 +834,12 @@ paths:
                   role: MEMBER
                   status: PENDING
                   createdAt: '2026-11-27T10:00:00Z'
+                  workspaceId: cmhworkspace123
+                  expiresAt: '2026-12-04T10:00:00Z'
+                  invitedBy:
+                    id: cmhuser123
+                    name: Alice
+                    email: alice@example.com
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -818,6 +848,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '502':
+          description: Invitation updated but email delivery failed
 
   /workspaces/{workspaceId}/invitations/{invitationId}:
     parameters:
@@ -833,7 +865,91 @@ paths:
           type: string
     delete:
       summary: Cancel a workspace invitation
+      description: Revokes a pending invitation so its token can no longer be accepted.
       operationId: cancelWorkspaceInvitation
+      responses:
+        '200':
+          description: Invitation cancelled successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Invitation cancelled successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /invitations/{invitationId}/resend:
+    parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Resend a workspace invitation
+      description: Generates a new token and seven-day expiration, invalidating the old link. Accepted or cancelled invitations, duplicate active invitations and existing members are rejected.
+      operationId: resendInvitation
+      responses:
+        '200':
+          description: Invitation resent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invitation'
+              example:
+                data:
+                  id: cmhinvitation123
+                  email: ali@example.com
+                  role: MEMBER
+                  status: PENDING
+                  createdAt: '2026-11-27T10:00:00Z'
+                  workspaceId: cmhworkspace123
+                  expiresAt: '2026-12-04T10:00:00Z'
+                  invitedBy:
+                    id: cmhuser123
+                    name: Alice
+                    email: alice@example.com
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '502':
+          description: Invitation updated but email delivery failed
+
+  /invitations/{invitationId}:
+    parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      summary: Cancel a workspace invitation
+      description: Revokes a pending invitation so its token can no longer be accepted.
+      operationId: cancelInvitation
       responses:
         '200':
           description: Invitation cancelled successfully
@@ -867,6 +983,9 @@ paths:
         Allows an authenticated user to accept a workspace invitation.
         The authenticated user's email must match the email address
         associated with the invitation.
+        Expired, used, cancelled or mismatched invitations return HTTP 409
+        with INVITE_EXPIRED, INVITE_USED, INVITE_CANCELLED or
+        INVITE_EMAIL_MISMATCH respectively.
       operationId: acceptWorkspaceInvitation
       requestBody:
         required: true
@@ -3166,7 +3285,7 @@ components:
 
     Invitation:
       type: object
-      required: [id, email, role, status, createdAt]
+      required: [id, workspaceId, email, role, status, createdAt, expiresAt, invitedBy]
       properties:
         id:
           type: string
@@ -3187,6 +3306,24 @@ components:
           type: string
           format: date-time
           example: '2026-11-27T10:00:00Z'
+        workspaceId:
+          type: string
+          example: cmhworkspace123
+        expiresAt:
+          type: string
+          format: date-time
+          example: '2026-12-04T10:00:00Z'
+        invitedBy:
+          type: [object, 'null']
+          required: [id, name, email]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+              format: email
 
     CreateInvitationRequest:
       type: object
