@@ -16,10 +16,13 @@ const userSelect = {
   emailNotifications: true,
 } as const;
 
-async function createSession(userId: string) {
+async function createSession(
+  userId: string,
+  db: Prisma.TransactionClient = prisma
+) {
   const refreshToken = generateRefreshToken();
 
-  await prisma.refreshToken.create({
+  await db.refreshToken.create({
     data: {
       userId,
       tokenHash: hashRefreshToken(refreshToken),
@@ -41,18 +44,20 @@ export async function register(
   const passwordHash = await argon2.hash(password);
 
   try {
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email: email.toLowerCase(),
-        passwordHash,
-      },
-      select: userSelect,
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name,
+          email: email.toLowerCase(),
+          passwordHash,
+        },
+        select: userSelect,
+      });
+
+      const session = await createSession(user.id, tx);
+
+      return { user, ...session };
     });
-
-    const session = await createSession(user.id);
-
-    return { user, ...session };
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -86,18 +91,37 @@ export async function login(
     return null;
   }
 
-  const session = await createSession(user.id);
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`
+      SELECT id FROM "user"
+      WHERE id = ${user.id}
+      FOR UPDATE
+    `;
 
-  return {
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      avatarUrl: user.avatarUrl,
-      emailNotifications: user.emailNotifications,
-    },
-    ...session,
-  };
+    const currentUser = await tx.user.findUnique({
+      where: { id: user.id },
+    });
+
+    if (
+      !currentUser ||
+      currentUser.passwordHash !== user.passwordHash
+    ) {
+      return null;
+    }
+
+    const session = await createSession(currentUser.id, tx);
+
+    return {
+      user: {
+        id: currentUser.id,
+        name: currentUser.name,
+        email: currentUser.email,
+        avatarUrl: currentUser.avatarUrl,
+        emailNotifications: currentUser.emailNotifications,
+      },
+      ...session,
+    };
+  });
 }
 
 export async function refresh(token: string) {

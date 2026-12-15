@@ -26,6 +26,12 @@ const envSchema = z.object({
   RESEND_API_KEY: optionalString,
   EMAIL_FROM: optionalString,
 
+  SMTP_HOST: z.string().min(1).default("127.0.0.1"),
+
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+
+  FRONTEND_URL: z.url().optional(),
+
   S3_ENDPOINT: optionalString,
   S3_REGION: optionalString,
   S3_BUCKET: optionalString,

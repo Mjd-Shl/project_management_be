@@ -11,6 +11,7 @@ import meRouter from "./routes/me";
 import projectRouter from "./routes/project";
 import columnRouter from "./routes/column";
 import memberRouter from "./routes/member";
+import invitationRouter from "./routes/invitation";
 import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
@@ -37,6 +38,7 @@ app.use("/api/v1", meRouter);
 app.use("/api/v1", projectRouter);
 app.use("/api/v1", columnRouter);
 app.use("/api/v1", memberRouter);
+app.use("/api/v1", invitationRouter);
 
 app.get("/", (_req, res) => {
   res.send("API is running");
