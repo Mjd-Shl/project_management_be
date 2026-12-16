@@ -1,4 +1,4 @@
-﻿# Project Management API
+# Project Management API
 
 A backend API built with Express and TypeScript in strict mode.
 It uses Prisma 7 to connect to PostgreSQL 16, Zod to validate
@@ -797,3 +797,102 @@ NODE_ENV=test.
 
 Production Resend delivery and frontend email-link
 integration require staging verification.
+
+## Notifications (TL-124)
+
+### Notification Endpoints
+
+All notification endpoints require a Bearer access token.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | /api/v1/notifications | List the current user's notifications |
+| PATCH | /api/v1/notifications/:notificationId/read | Mark one notification as read |
+| PATCH | /api/v1/notifications/read-all | Mark all own notifications as read |
+
+The list endpoint supports page and pageSize query parameters.
+The defaults are page 1 and pageSize 20.
+The maximum page size is 100.
+
+Notifications are ordered from newest to oldest.
+The response includes data, unreadCount and pagination metadata.
+
+### Notification Events
+
+| Event | In-app | Email if enabled |
+| --- | --- | --- |
+| TASK_ASSIGNED | Yes | Yes |
+| MENTIONED | Yes | Yes |
+| COMMENT_ADDED | Yes | No |
+| TASK_DUE_SOON | Yes | No |
+
+Users are never notified about their own actions.
+
+### Daily Reminder Job
+
+The reminder job starts with the backend server.
+
+- Uses the Asia/Beirut timezone.
+- Checks every 30 seconds and runs daily from 08:00.
+- Catches up if the server starts after 08:00.
+- Finds tasks due the following calendar day.
+- Skips completed tasks and tasks in Done columns.
+- Notifies assigned users only.
+- Uses a unique database key to prevent duplicate reminders.
+- Stops gracefully during server shutdown.
+
+### Transaction Safety
+
+The notify() service supports Prisma transactions.
+
+When a transaction is provided, notify() creates the
+notification without sending an email.
+
+The calling service must collect notification IDs and call
+sendNotificationEmails() only after the transaction commits.
+
+If the transaction rolls back, no notification or email
+should be delivered.
+
+Email delivery failures are logged without deleting the
+notification. Automatic email retries are not implemented.
+
+### Task Integration
+
+The following helpers are available in
+src/services/taskNotifications.ts:
+
+- notifyTaskAssignments()
+- notifyTaskComment()
+- notifyTaskMentions()
+
+Call these helpers inside the task or comment transaction.
+Pass newly assigned or newly mentioned user IDs as appropriate.
+After commit, pass the returned IDs to sendNotificationEmails().
+
+The actual task and comment endpoints are not yet available
+on the base branch. Final integration is pending those features.
+Mention notifications must not be created twice if TL-117
+already calls notify() directly.
+
+### Database Migration
+
+The notification table includes a nullable unique
+deduplication_key column for duplicate reminder protection.
+
+Apply migrations using:
+
+    npm run migrate:deploy
+
+### Automated Tests
+
+- test/notificationDue.test.ts
+- test/notificationEmail.test.ts
+- test/notificationInbox.test.ts
+- test/taskNotifications.test.ts
+
+All 25 notification tests passed locally.
+
+Email tests use a simulated mail sender.
+Production email delivery and live 08:00 scheduler execution
+require additional verification.
