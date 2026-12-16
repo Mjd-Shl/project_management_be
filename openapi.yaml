@@ -2891,8 +2891,174 @@ paths:
           $ref: '#/components/responses/NotFound'
 
 
+  /notifications:
+    get:
+      summary: List current user notifications
+      operationId: listNotifications
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000000
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, unreadCount, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  unreadCount:
+                    type: integer
+                    minimum: 0
+                  meta:
+                    type: object
+                    required: [page, pageSize, total]
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      total:
+                        type: integer
+        '400':
+          description: Invalid pagination
+        '401':
+          description: Authentication required
+
+  /notifications/read-all:
+    patch:
+      summary: Mark all own notifications as read
+      operationId: markAllNotificationsAsRead
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Notifications marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      updatedCount:
+                        type: integer
+        '401':
+          description: Authentication required
+
+  /notifications/{notificationId}/read:
+    patch:
+      summary: Mark one notification as read
+      operationId: markNotificationAsRead
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      readAt:
+                        type: string
+                        format: date-time
+        '401':
+          description: Authentication required
+        '404':
+          description: Notification not found
+
 components:
   schemas:
+    Notification:
+      type: object
+      required:
+        - id
+        - type
+        - projectId
+        - taskId
+        - commentId
+        - readAt
+        - createdAt
+        - actor
+        - task
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+            - TASK_ASSIGNED
+            - MENTIONED
+            - COMMENT_ADDED
+            - TASK_COMPLETED
+            - TASK_DUE_SOON
+            - ADDED_TO_PROJECT
+            - WORKSPACE_INVITATION
+        projectId:
+          type: [string, 'null']
+        taskId:
+          type: [string, 'null']
+        commentId:
+          type: [string, 'null']
+        readAt:
+          type: [string, 'null']
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        actor:
+          type: [object, 'null']
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            avatarUrl:
+              type: [string, 'null']
+        task:
+          type: [object, 'null']
+          properties:
+            id:
+              type: string
+            title:
+              type: string
+            number:
+              type: integer
+
     User:
       type: object
       required:
