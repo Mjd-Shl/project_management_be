@@ -226,6 +226,21 @@ test("workspace invitation permissions and pending list", async () => {
   assert.equal(paginated.body.meta.total, 2);
 });
 
+test("a promoted co-owner can send workspace invitations", async () => {
+  const promotion = await request(app)
+    .patch(`/api/v1/workspaces/${workspaceId}/members/${member.id}`)
+    .set("Authorization", owner.authorization)
+    .send({ role: "OWNER" })
+    .expect(200);
+
+  assert.equal(promotion.body.data.role, "OWNER");
+
+  const response = await invite(member, makeEmail(), "MEMBER");
+
+  assert.equal(response.body.data.role, "MEMBER");
+  assert.equal(response.body.data.invitedBy.id, member.id);
+});
+
 test("invitation token is hashed, expires after seven days and is single use", async () => {
   const invitedUser = await registerUser();
 

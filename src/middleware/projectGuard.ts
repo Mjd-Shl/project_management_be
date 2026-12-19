@@ -30,7 +30,7 @@ export const requireProjectAccess = (
       });
 
       if (!project) {
-         throw notFound("PROJECT_NOT_FOUND", "Project not found");
+        throw notFound("PROJECT_NOT_FOUND", "Project not found");
       }
 
       // Make the project available to controllers and services.
@@ -52,11 +52,9 @@ export const requireProjectAccess = (
 
       // 3. Reject writes to archived projects for EVERY role.
       // Reading, restoring and deleting are still allowed.
-      const allowedOnArchivedProject = [
-        "read",
-        "unarchive",
-        "delete",
-      ].includes(permission);
+      const allowedOnArchivedProject = ["read", "unarchive", "delete"].includes(
+        permission,
+      );
 
       if (project.archivedAt !== null && !allowedOnArchivedProject) {
         throw conflict(
@@ -108,37 +106,9 @@ export const requireProjectAccess = (
         throw forbidden("You have read-only access to this project");
       }
 
-      if(project.archivedAt && !["read", "unarchive", "delete"].includes(permission)
-      ){
-        throw conflict("PROJECT_ARCHIVED","Archived project cannot be modified");
-      }
       next();
     } catch (error) {
       next(error);
     }
   };
-};
-
-export const requireWorkspaceAccess: RequestHandler<{
-  workspaceId: string;
-}> = async (req, res, next) => {
-  try {
-    const { workspaceId } = req.params;
-    const userId = res.locals.userId;
-
-    const membership = await prisma.workspaceMember.findFirst({
-      where: {
-        workspaceId,
-        userId,
-      },
-    });
-
-    if (!membership) {
-      throw forbidden("You don't have access to this workspace");
-    }
-    res.locals.workspaceRole = membership.role;
-    next();
-  } catch (error) {
-    next(error);
-  }
 };

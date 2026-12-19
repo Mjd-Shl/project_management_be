@@ -1,4 +1,4 @@
-export type WorkspaceRole = "OWNER" | "ADMIN" | "MEMBER";
+export type WorkspaceRole = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
 export type ProjectRole = "ADMIN" | "MEMBER" | "VIEWER";
 
 export type Access = {
@@ -6,7 +6,7 @@ export type Access = {
   projectRole: ProjectRole | null; // null = not a member of this project
 };
 
-// view = read, edit = change / archive, manage = restore / delete (owners and admins only) 
+// view = read, edit = change / archive, manage = restore / delete (owners and admins only)
 export type ProjectLevel = "view" | "edit" | "manage";
 
 export const seesAllProjects = (a: Pick<Access, "workspaceRole">): boolean =>
