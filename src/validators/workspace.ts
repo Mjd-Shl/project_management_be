@@ -2,12 +2,12 @@ import { z } from "zod";
 
 //Request body schemas
 export const createWorkspaceSchema = z.object({
-  name: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(100),
 });
 
 export const updateWorkspaceSchema = z
   .object({
-    name: z.string().trim().min(1).optional(),
+    name: z.string().trim().min(1).max(100).optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "Send at least one field to change",

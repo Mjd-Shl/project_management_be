@@ -487,11 +487,6 @@ describe("PATCH /api/v1/workspaces/:workspaceId/members/:memberId", () => {
       },
       data: { role: "MEMBER" },
     });
-    //restore the workspace original primary owner
-    await prisma.workspace.update({
-      where: { id: workspaceId },
-      data: { ownerId: ids.owner },
-    });
   });
 
   it("should allow the OWNER to demote an ADMIN to MEMBER", async () => {

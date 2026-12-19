@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { conflict, forbidden, notFound, prismaCode } from "../errors/httpError";
 import type {
   CreateWorkspaceInput,
@@ -29,21 +30,14 @@ const toSlug = (name: string): string => {
 };
 
 const generateUniqueSlug = async (name: string): Promise<string> => {
-  const baseSlug = toSlug(name);
-  let slug = baseSlug;
-  let suffix = 2;
+  const base = toSlug(name);
 
-  while (
-    await prisma.workspace.findUnique({
-      where: { slug },
-      select: { id: true },
-    })
-  ) {
-    slug = `${baseSlug}-${suffix}`;
-    suffix++;
-  }
+  const taken = await prisma.workspace.findUnique({
+    where: { slug: base },
+    select: { id: true },
+  });
 
-  return slug;
+  return taken ? `${base}-${randomBytes(3).toString("hex")}` : base;
 };
 
 export const createWorkspace = async (
@@ -307,13 +301,6 @@ export const updateWorkspaceMemberRole = async (
               data: { ownerId: replacementOwner.userId },
             });
           }
-        }
-        //keep the workspace primary owner reference synchronized
-        if (newRole === "OWNER") {
-          await tx.workspace.update({
-            where: { id: workspaceId },
-            data: { ownerId: memberId },
-          });
         }
 
         return tx.workspaceMember.update({
