@@ -117,7 +117,7 @@ async function requireManager(
     },
   });
 
-  const isOwner = workspace.ownerId === userId;
+  const isOwner = membership?.role === "OWNER";
   const isAdmin = membership?.role === "ADMIN";
 
   if (!isOwner && !isAdmin) {

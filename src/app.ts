@@ -13,17 +13,17 @@ import columnRouter from "./routes/column";
 import memberRouter from "./routes/member";
 import invitationRouter from "./routes/invitation";
 import notificationRouter from "./routes/notification";
+import workspaceRouter from "./routes/workspace";
 import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
 
 app.set(
   "trust proxy",
-  env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === "production" ? 1 : 0)
+  env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === "production" ? 1 : 0),
 );
 
-const allowedOrigins = env.CORS_ORIGIN
-  .split(",")
+const allowedOrigins = env.CORS_ORIGIN.split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
@@ -41,6 +41,7 @@ app.use("/api/v1", columnRouter);
 app.use("/api/v1", memberRouter);
 app.use("/api/v1", invitationRouter);
 app.use("/api/v1", notificationRouter);
+app.use("/api/v1", workspaceRouter);
 
 app.get("/", (_req, res) => {
   res.send("API is running");
