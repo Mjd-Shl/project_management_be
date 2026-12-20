@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import * as columnServices from "../services/column";
 import { deleteColumnQuerySchema } from "../validators/column";
-import { userIdOf } from "../utils/locals";
+import { userIdOf } from "../utils/responseLocals";
 
 type ProjectParams = {
   projectId: string;
