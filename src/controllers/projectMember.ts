@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import * as memberServices from "../services/projectMember";
-import { projectAccessOf, projectOf, userIdOf } from "../utils/responseLocals";
+import { projectAccessOf, projectOf, userIdOf } from "../utils/locals";
 import { AddMemberInput } from "../validators/projectMember";
 
 type ProjectParams = {

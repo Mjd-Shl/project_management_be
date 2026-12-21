@@ -5,7 +5,7 @@ import {
   listTasksQuery,
   UpdateTaskInput,
 } from "../validators/task";
-import { userIdOf } from "../utils/responseLocals";
+import { userIdOf } from "../utils/locals";
 
 type ProjectTasksParams = {
   projectId: string;

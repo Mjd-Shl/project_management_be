@@ -5,7 +5,7 @@ import {
   listProjectsQuerySchema,
   UpdateProjectInput,
 } from "../validators/project";
-import { projectAccessOf, userIdOf, workspaceRoleOf } from "../utils/responseLocals";
+import { projectAccessOf, userIdOf, workspaceRoleOf } from "../utils/locals";
 
 type WorkspaceParams = {
   workspaceId: string;

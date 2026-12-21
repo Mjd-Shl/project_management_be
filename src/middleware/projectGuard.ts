@@ -2,7 +2,7 @@ import { RequestHandler } from "express";
 import { prisma } from "../services/database";
 import { Access } from "../utils/projectAccess";
 import { conflict, forbidden, notFound } from "../errors/httpError";
-import { userIdOf } from "../utils/responseLocals";
+import { userIdOf } from "../utils/locals";
 
 type ProjectParams = {
   projectId: string;

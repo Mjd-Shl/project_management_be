@@ -5,7 +5,7 @@ import {
   notFound,
   prismaCode,
 } from "../errors/httpError";
-import type { ProjectSummary } from "../utils/responseLocals";
+import type { ProjectSummary } from "../utils/locals";
 import { Access } from "../utils/projectAccess";
 import type { AddMemberInput } from "../validators/projectMember";
 import { prisma } from "./database";
