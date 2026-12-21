@@ -10,21 +10,23 @@ import authRouter from "./routes/auth";
 import meRouter from "./routes/me";
 import projectRouter from "./routes/project";
 import columnRouter from "./routes/column";
-import memberRouter from "./routes/projectMember";
 import taskRouter from "./routes/task";
 import labelRouter from "./routes/label";
 import checkListRouter from "./routes/checklist";
+import memberRouter from "./routes/projectMember";
+import invitationRouter from "./routes/invitation";
+import notificationRouter from "./routes/notification";
+import workspaceRouter from "./routes/workspace";
 import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
 
 app.set(
   "trust proxy",
-  env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === "production" ? 1 : 0)
+  env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === "production" ? 1 : 0),
 );
 
-const allowedOrigins = env.CORS_ORIGIN
-  .split(",")
+const allowedOrigins = env.CORS_ORIGIN.split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
@@ -43,6 +45,9 @@ app.use("/api/v1", memberRouter);
 app.use("/api/v1", taskRouter);
 app.use("/api/v1", labelRouter);
 app.use("/api/v1", checkListRouter);
+app.use("/api/v1", invitationRouter);
+app.use("/api/v1", notificationRouter);
+app.use("/api/v1", workspaceRouter);
 app.get("/", (_req, res) => {
   res.send("API is running");
 });

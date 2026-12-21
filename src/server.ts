@@ -1,12 +1,15 @@
-import { env } from "./config/env";
+﻿import { env } from "./config/env";
 import app from "./app";
 import { prisma } from "./services/database";
+import { startDueTomorrowJob } from "./jobs/dueTomorrow";
 
 const port = env.PORT;
 
 const server = app.listen(port, () => {
   console.log(`Server running at http://localhost:${port}`);
 });
+
+const stopDueTomorrowJob = startDueTomorrowJob();
 
 let shuttingDown = false;
 
@@ -15,6 +18,8 @@ function shutdown() {
   shuttingDown = true;
 
   console.log("Graceful shutdown started");
+
+  const jobStopped = stopDueTomorrowJob();
 
   server.close(async (error) => {
     if (error) {
@@ -25,10 +30,11 @@ function shutdown() {
     }
 
     try {
+      await jobStopped;
       await prisma.$disconnect();
       console.log("Prisma disconnected successfully");
     } catch (error) {
-      console.error("Could not disconnect Prisma", error);
+      console.error("Could not complete shutdown", error);
       process.exitCode = 1;
     }
   });

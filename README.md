@@ -17,7 +17,7 @@ docker compose up -d --wait
 npm run dev
 ```
 
-Docker Compose starts PostgreSQL. On a fresh clone,
+Docker Compose starts PostgreSQL and Mailpit. On a fresh clone,
 `npm run dev` copies `.env.example` to `.env` and installs
 the dependencies.
 
@@ -372,7 +372,8 @@ can run on Railway.
 | CORS_ORIGIN | Allowed frontend origins |
 | TRUST_PROXY_HOPS | Number of trusted proxy hops |
 | RESEND_API_KEY | Email service API key |
-| EMAIL_FROM | Sender email address |
+| EMAIL_FROM | Verified sender email address |
+| FRONTEND_URL | HTTPS frontend base URL for email links |
 | S3_ENDPOINT | Storage service URL |
 | S3_REGION | Storage region |
 | S3_BUCKET | Storage bucket name |
@@ -387,7 +388,7 @@ Railway uses NODE_ENV=production.
 All real secrets are stored in Railway environment settings
 and must never be committed to GitHub.
 
-Resend and S3 settings are optional until TL-124 and TL-129.
+Resend and FRONTEND_URL must be configured for TL-118 email delivery. S3 settings remain optional until TL-129.
 
 ### CORS and Cookies
 
@@ -495,11 +496,11 @@ Configure the staging host to automatically deploy from main.
 | --- | --- |
 | JWT_SECRET | Secret for JWT access tokens |
 | TRUST_PROXY_HOPS | Number of trusted proxy hops |
-| SMTP_HOST | Email server address |
-| SMTP_PORT | Email server port |
-| SMTP_USER | Email username |
-| SMTP_PASSWORD | Email password |
-| SMTP_FROM | Sender email address |
+| SMTP_HOST | Local Mailpit SMTP host |
+| SMTP_PORT | Local Mailpit SMTP port |
+| RESEND_API_KEY | Production email service API key |
+| FRONTEND_URL | Frontend base URL for email links |
+| EMAIL_FROM | Verified sender email address |
 | S3_ENDPOINT | Storage service URL |
 | S3_REGION | Storage region |
 | S3_BUCKET | Storage bucket name |
@@ -563,3 +564,335 @@ Check database compatibility before rolling back.
 The final deployment depends on the hosting details provided by the mentor.
 
 Login persistence will be tested after TL-114 is deployed.
+## Workspace Invitations and Password Reset (TL-118)
+
+### Local Email Testing with Mailpit
+
+Mailpit captures outgoing development emails without sending
+them to real email addresses.
+
+Start the local services:
+
+```sh
+docker compose up -d --wait
+npm run migrate:deploy
+npm run dev
+```
+
+Mailpit provides:
+
+- SMTP server: 127.0.0.1:1025
+- Email inbox: http://localhost:8025
+
+Open the Mailpit inbox to inspect invitation and password
+reset emails, including their HTML and plain-text versions.
+
+### Email Environment Variables
+
+| Variable | Local default | Purpose |
+| --- | --- | --- |
+| SMTP_HOST | 127.0.0.1 | Local Mailpit SMTP host |
+| SMTP_PORT | 1025 | Local Mailpit SMTP port |
+| EMAIL_FROM | Taskline <no-reply@taskline.test> | Email sender |
+| FRONTEND_URL | http://localhost:5173 | Base URL for email links |
+| RESEND_API_KEY | Empty | Production email service API key |
+
+### Production Email Delivery
+
+When NODE_ENV=production, the API uses Resend instead of Mailpit.
+
+Configure the following variables in Railway:
+
+- RESEND_API_KEY: API key provided by the mentor.
+- EMAIL_FROM: Sender address verified by Resend.
+- FRONTEND_URL: https://taskline-staging.vercel.app
+
+The frontend URL must use HTTPS in production.
+
+Never commit real API keys or other secrets to GitHub.
+
+Production email delivery requires valid Resend credentials
+and a verified sender address.
+
+### Invitation Endpoints
+
+All endpoints are relative to /api/v1.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | /workspaces/:workspaceId/invitations | Create an invitation |
+| GET | /workspaces/:workspaceId/invitations | List pending invitations |
+| POST | /invitations/:id/resend | Resend an invitation |
+| DELETE | /invitations/:id | Cancel an invitation |
+| POST | /invitations/accept | Accept an invitation |
+
+Workspace-scoped resend and cancellation routes are
+also supported.
+
+All invitation endpoints require authentication.
+
+Example invitation request:
+
+```json
+{
+  "email": "user@example.com",
+  "role": "MEMBER"
+}
+```
+
+### Invitation Permissions
+
+- Workspace owners can invite Admins and Members.
+- Workspace admins can invite Members.
+- Only owners can invite Admins.
+- Normal members cannot manage invitations.
+- An invitation can only be accepted by a signed-in user
+  whose email matches the invited email address.
+
+### Invitation Security
+
+- Invitation tokens contain 32 cryptographically random bytes.
+- Tokens are stored as SHA-256 hashes.
+- Invitations expire after seven days.
+- Invitations can only be accepted once.
+- Resending creates a new token and expiration date.
+- Resending invalidates the previous invitation link.
+- Duplicate active invitations are rejected.
+- Cancelled and expired invitations cannot be accepted.
+
+Pending invitations include the sender information,
+expiration date and pagination metadata.
+
+### Invitation Error Codes
+
+| HTTP status | Error code | Meaning |
+| --- | --- | --- |
+| 403 | FORBIDDEN | Insufficient permissions |
+| 404 | INVITE_NOT_FOUND | Invitation or token not found |
+| 409 | INVITE_EMAIL_MISMATCH | Signed-in email does not match |
+| 409 | INVITE_USED | Invitation already accepted |
+| 409 | INVITE_EXPIRED | Invitation has expired |
+| 409 | INVITE_CANCELLED | Invitation has been cancelled |
+| 409 | INVITE_ALREADY_EXISTS | Another active invitation exists |
+
+### Password Reset Endpoints
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | /auth/forgot-password | Request a password reset email |
+| POST | /auth/reset-password | Set a new password |
+
+Forgot password request:
+
+```json
+{
+  "email": "user@example.com"
+}
+```
+
+Valid requests return the same HTTP 200 response for
+registered and unregistered email addresses.
+
+Reset password request:
+
+```json
+{
+  "token": "token-from-email",
+  "newPassword": "NewPassword123"
+}
+```
+
+### Password Reset Security
+
+- Reset tokens are generated using cryptographically
+  secure random bytes.
+- Only SHA-256 token hashes are stored in the database.
+- Reset tokens expire after one hour.
+- Tokens are single use.
+- New passwords are hashed using Argon2.
+- All existing refresh tokens are revoked after a
+  successful password reset.
+- Other outstanding reset tokens are invalidated.
+- Concurrent reset requests cannot consume the same
+  token twice.
+- Password reset endpoints are rate limited.
+
+Existing access tokens may remain valid until their
+original expiration time.
+
+Invalid, expired or used reset tokens return HTTP 401
+with the INVALID_RESET_TOKEN error code.
+
+### Transactional Emails
+
+Invitation and password reset emails contain both
+HTML and plain-text content.
+
+These transactional emails are sent regardless of
+the user's email notification preference.
+
+Frontend email links use the following paths:
+
+- /invitations/accept?token=...
+- /reset-password?token=...
+
+These paths must be coordinated with the frontend team.
+
+### Database Migration
+
+TL-118 adds the PasswordResetToken model and its
+relationship with the User model.
+
+Apply committed migrations using:
+
+```sh
+npm run migrate:deploy
+```
+
+Do not run the seed automatically during deployment.
+
+### Automated Tests
+
+TL-118 includes:
+
+- Six password reset tests.
+- Seven workspace invitation tests.
+
+The tests capture email messages in memory, so neither
+Mailpit nor Resend credentials are required for automated
+email tests.
+
+Start the local database and run the full test suite.
+
+PowerShell:
+
+```powershell
+$previousNodeEnv = $env:NODE_ENV
+$env:NODE_ENV = "test"
+
+try {
+    npm test
+} finally {
+    $env:NODE_ENV = $previousNodeEnv
+}
+```
+
+Linux/macOS:
+
+```sh
+NODE_ENV=test npm test
+```
+
+GitHub Actions automatically runs the tests with
+NODE_ENV=test.
+
+### Verification Results
+
+- TypeScript: passed.
+- ESLint: passed.
+- Production build: passed.
+- Password reset tests: 6 passed.
+- Invitation tests: 7 passed.
+- Full backend test suite: 110 passed, 0 failed.
+
+Production Resend delivery and frontend email-link
+integration require staging verification.
+
+## Notifications (TL-124)
+
+### Notification Endpoints
+
+All notification endpoints require a Bearer access token.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | /api/v1/notifications | List the current user's notifications |
+| PATCH | /api/v1/notifications/:notificationId/read | Mark one notification as read |
+| PATCH | /api/v1/notifications/read-all | Mark all own notifications as read |
+
+The list endpoint supports page and pageSize query parameters.
+The defaults are page 1 and pageSize 20.
+The maximum page size is 100.
+
+Notifications are ordered from newest to oldest.
+The response includes data, unreadCount and pagination metadata.
+
+### Notification Events
+
+| Event | In-app | Email if enabled |
+| --- | --- | --- |
+| TASK_ASSIGNED | Yes | Yes |
+| MENTIONED | Yes | Yes |
+| COMMENT_ADDED | Yes | No |
+| TASK_DUE_SOON | Yes | No |
+
+Users are never notified about their own actions.
+
+### Daily Reminder Job
+
+The reminder job starts with the backend server.
+
+- Uses the Asia/Beirut timezone.
+- Checks every 30 seconds and runs daily from 08:00.
+- Catches up if the server starts after 08:00.
+- Finds tasks due the following calendar day.
+- Skips completed tasks and tasks in Done columns.
+- Notifies assigned users only.
+- Uses a unique database key to prevent duplicate reminders.
+- Stops gracefully during server shutdown.
+
+### Transaction Safety
+
+The notify() service supports Prisma transactions.
+
+When a transaction is provided, notify() creates the
+notification without sending an email.
+
+The calling service must collect notification IDs and call
+sendNotificationEmails() only after the transaction commits.
+
+If the transaction rolls back, no notification or email
+should be delivered.
+
+Email delivery failures are logged without deleting the
+notification. Automatic email retries are not implemented.
+
+### Task Integration
+
+The following helpers are available in
+src/services/taskNotifications.ts:
+
+- notifyTaskAssignments()
+- notifyTaskComment()
+- notifyTaskMentions()
+
+Call these helpers inside the task or comment transaction.
+Pass newly assigned or newly mentioned user IDs as appropriate.
+After commit, pass the returned IDs to sendNotificationEmails().
+
+The actual task and comment endpoints are not yet available
+on the base branch. Final integration is pending those features.
+Mention notifications must not be created twice if TL-117
+already calls notify() directly.
+
+### Database Migration
+
+The notification table includes a nullable unique
+deduplication_key column for duplicate reminder protection.
+
+Apply migrations using:
+
+    npm run migrate:deploy
+
+### Automated Tests
+
+- test/notificationDue.test.ts
+- test/notificationEmail.test.ts
+- test/notificationInbox.test.ts
+- test/taskNotifications.test.ts
+
+All 25 notification tests passed locally.
+
+Email tests use a simulated mail sender.
+Production email delivery and live 08:00 scheduler execution
+require additional verification.

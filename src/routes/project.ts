@@ -16,7 +16,8 @@ import {
   updateProject,
 } from "../controllers/project";
 import { authenticate } from "../middleware/authenticate";
-import { requireProjectAccess, requireWorkspaceAccess } from "../middleware/projectGuard";
+import { requireProjectAccess } from "../middleware/projectGuard";
+import { requireWorkspaceRole } from "../middleware/workspaceGuard";
 
 const router = Router();
 
@@ -25,7 +26,7 @@ router.get(
   "/workspaces/:workspaceId/projects",
   authenticate,
   validate(workspaceParamsSchema, "params"),
-  requireWorkspaceAccess,
+  requireWorkspaceRole("VIEWER"),
   getAllProjects,
 );
 
@@ -33,7 +34,7 @@ router.post(
   "/workspaces/:workspaceId/projects",
   authenticate,
   validate(workspaceParamsSchema, "params"),
-  requireWorkspaceAccess,
+  requireWorkspaceRole("MEMBER"),
   validate(createProjectSchema, "body"),
   createProject,
 );

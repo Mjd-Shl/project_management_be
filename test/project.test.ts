@@ -76,7 +76,7 @@ before(async () => {
           { userId: ids.owner, role: "OWNER" },
           { userId: ids.admin, role: "ADMIN" },
           { userId: ids.member, role: "MEMBER" },
-          { userId: ids.viewer, role: "MEMBER" },
+          { userId: ids.viewer, role: "VIEWER" },
         ],
       },
     },
@@ -130,6 +130,19 @@ describe("creating a project", () => {
       .send({
         name: "Outsider Project",
         key: "OUT",
+        color: "#2563EB",
+      });
+
+    assert.equal(response.status, 404);
+  });
+
+  it("does not allow a VIEWER to create a project", async () => {
+    const response = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(auth(ids.viewer))
+      .send({
+        name: "Viewer Project",
+        key: "VWP",
         color: "#2563EB",
       });
 
@@ -215,10 +228,7 @@ describe("creating a project", () => {
   });
 });
 
-async function createProjectWithKey(
-  key: string,
-  userId = ids.member,
-) {
+async function createProjectWithKey(key: string, userId = ids.member) {
   const response = await request(app)
     .post(`/api/v1/workspaces/${workspaceId}/projects`)
     .set(auth(userId))
@@ -262,9 +272,7 @@ describe("listing projects", () => {
       const projects = response.body.data;
 
       assert.ok(
-        projects.some(
-          (item: { id: string }) => item.id === project.id,
-        ),
+        projects.some((item: { id: string }) => item.id === project.id),
       );
 
       assert.equal(response.body.meta.page, 1);
@@ -282,9 +290,7 @@ describe("listing projects", () => {
     assert.equal(response.status, 200);
 
     assert.ok(
-      response.body.data.some(
-        (item: { id: string }) => item.id === project.id,
-      ),
+      response.body.data.some((item: { id: string }) => item.id === project.id),
     );
   });
 
@@ -293,7 +299,7 @@ describe("listing projects", () => {
       .get(`/api/v1/workspaces/${workspaceId}/projects`)
       .set(auth(ids.outsider));
 
-    assert.equal(response.status, 403);
+    assert.equal(response.status, 404);
   });
 
   it("supports pagination", async () => {
@@ -338,9 +344,7 @@ describe("listing projects", () => {
     assert.equal(response.status, 200);
 
     assert.ok(
-      response.body.data.some(
-        (item: { id: string }) => item.id === project.id,
-      ),
+      response.body.data.some((item: { id: string }) => item.id === project.id),
     );
   });
 });
@@ -505,9 +509,7 @@ describe("archiving and restoring projects", () => {
     assert.equal(response.status, 200);
 
     assert.ok(
-      response.body.data.some(
-        (item: { id: string }) => item.id === project.id,
-      ),
+      response.body.data.some((item: { id: string }) => item.id === project.id),
     );
   });
 

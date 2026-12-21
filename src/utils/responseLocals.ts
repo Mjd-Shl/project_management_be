@@ -17,14 +17,14 @@ export function userIdOf(res: Response): string {
   return id;
 }
 
-// Set by requireWorkspaceAccess. 
+// Set by requireWorkspaceRole.
 export function workspaceRoleOf(res: Response): WorkspaceRole {
   const role = res.locals["workspaceRole"] as WorkspaceRole | undefined;
-  if (!role) throw new Error("requireWorkspaceAccess is missing on this route");
+  if (!role) throw new Error("requireWorkspaceRole is missing on this route");
   return role;
 }
 
-// Set by requireProjectAccess. 
+// Set by requireProjectAccess.
 export function projectOf(res: Response): ProjectSummary {
   const project = res.locals["project"] as ProjectSummary | undefined;
   if (!project)
@@ -32,7 +32,7 @@ export function projectOf(res: Response): ProjectSummary {
   return project;
 }
 
-// Set by requireProjectAccess. 
+// Set by requireProjectAccess.
 export function projectAccessOf(res: Response): Access {
   const access = res.locals["projectAccess"] as Access | undefined;
   if (!access) throw new Error("requireProjectAccess is missing on this route");
