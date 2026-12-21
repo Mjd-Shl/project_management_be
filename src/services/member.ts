@@ -35,7 +35,17 @@ export const listMembers = async (projectId: string) => {
 export const addMember = async (
   project: ProjectSummary,
   data: AddMemberInput,
+  actorRole: ProjectMemberRole | null,
 ) => {
+  const requestedRole = data.role ?? "MEMBER";
+  if (!actorRole) {
+    throw forbidden("You are not a project member");
+  }
+  // Check whether the caller can grant this role
+  if (roleRank[requestedRole] > roleRank[actorRole]) {
+    throw forbidden("You cannot assign a role higher than your own");
+  }
+
   // Only people who are already in the workspace can join one of its projects.
   const inWorkspace = await prisma.workspaceMember.findUnique({
     where: {
@@ -55,7 +65,11 @@ export const addMember = async (
 
   try {
     return await prisma.projectMember.create({
-      data: { projectId: project.id, userId: data.userId, role: data.role },
+      data: {
+        projectId: project.id,
+        userId: data.userId,
+        role: requestedRole,
+      },
       select: memberSelect,
     });
   } catch (e) {
@@ -68,13 +82,31 @@ export const addMember = async (
 export const removeMember = async (
   projectId: string,
   targetUserId: string,
+  actorRole: ProjectMemberRole | null,
 ): Promise<void> => {
   const membership = await prisma.projectMember.findUnique({
-    where: { projectId_userId: { projectId, userId: targetUserId } },
-    select: { id: true },
+    where: {
+      projectId_userId: {
+        projectId,
+        userId: targetUserId,
+      },
+    },
+    select: {
+      id: true,
+      role: true,
+    },
   });
   if (!membership)
     throw notFound("MEMBER_NOT_FOUND", "That user is not in this project");
+
+  if (!actorRole) throw forbidden("You are not a project member");
+
+  // A user cannot remove someone with a higher role
+  if (roleRank[membership.role] > roleRank[actorRole]) {
+    throw forbidden(
+      "You cannot remove a member with a higher role than your own",
+    );
+  }
 
   await prisma.$transaction([
     // someone who leaves the project should not stay assigned to its tasks
@@ -92,78 +124,83 @@ export const updateMemberRole = async (
   actorUserId: string,
   access: Access,
 ) => {
-  // 1. Check whether the target is a member of this project.
-  const target = await prisma.projectMember.findUnique({
-    where: {
-      projectId_userId: {
-        projectId,
-        userId: targetUserId,
-      },
-    },
-  });
+  try {
+    return await prisma.$transaction(async (tx) => {
+      // 1. Check whether the target is a member of this project.
+      const member = await tx.projectMember.findUnique({
+        where: {
+          projectId_userId: {
+            projectId,
+            userId: targetUserId,
+          },
+        },
+        select: {
+          role: true,
+        },
+      });
 
-  if (!target) {
-    throw notFound("NOT_FOUND", "Project member not found");
-  }
+      if (!member) {
+        throw notFound("MEMBER_NOT_FOUND", "Project member not found");
+      }
 
-  // 2. Determine whether the actor is a workspace admin.
-  const isWorkspaceAdmin =
-    access.workspaceRole === "OWNER" || access.workspaceRole === "ADMIN";
+      // 2. Determine whether the actor is a workspace admin.
+      const isWorkspaceAdmin =
+        access.workspaceRole === "OWNER" || access.workspaceRole === "ADMIN";
 
-  // 3. Only project ADMINs and workspace admins can change roles.
-  if (!isWorkspaceAdmin && access.projectRole !== "ADMIN") {
-    throw forbidden(
-      "You do not have permission to manage project member roles",
-    );
-  }
+      // 3. Only project ADMINs and workspace admins can change roles.
+      if (!isWorkspaceAdmin && access.projectRole !== "ADMIN") {
+        throw forbidden(
+          "You do not have permission to manage project member roles",
+        );
+      }
 
-  // 4. Prevent granting a role higher than the actor's own role.
-  if (
-    !isWorkspaceAdmin &&
-    access.projectRole &&
-    roleRank[newRole] > roleRank[access.projectRole]
-  ) {
-    throw forbidden("You cannot assign a role higher than your own role");
-  }
+      // 4. Prevent granting a role higher than the actor's own role.
+      if (
+        !isWorkspaceAdmin &&
+        access.projectRole &&
+        roleRank[newRole] > roleRank[access.projectRole]
+      ) {
+        throw forbidden("You cannot assign a role higher than your own role");
+      }
 
-  // 5. Do not allow the last project ADMIN to be demoted.
-  if (target.role === "ADMIN" && newRole !== "ADMIN") {
-    const adminCount = await prisma.projectMember.count({
-      where: {
-        projectId,
-        role: "ADMIN",
-      },
+      // If an ADMIN is being demoted, check the remaining admins
+      if (member.role === "ADMIN" && newRole !== "ADMIN") {
+        const adminCount = await tx.projectMember.count({
+          where: {
+            projectId,
+            role: "ADMIN",
+          },
+        });
+
+        if (adminCount <= 1) {
+          throw conflict(
+            "LAST_ADMIN",
+            "The project must have at least one admin",
+          );
+        }
+      }
+      // 6. Update the member's role.
+      return tx.projectMember.update({
+        where: {
+          projectId_userId: {
+            projectId,
+            userId: targetUserId,
+          },
+        },
+        data: {
+          role: newRole,
+        },
+      });
     });
-
-    if (adminCount <= 1) {
+  } catch (error) {
+    // Handle concurrent transaction conflicts.
+    if (prismaCode(error) === "P2034") {
       throw conflict(
-        "LAST_PROJECT_ADMIN",
-        "The last project admin cannot be demoted",
+        "CONCURRENT_UPDATE",
+        "Another member role update happened at the same time. Please retry.",
       );
     }
+
+    throw error;
   }
-
-  // 6. Update only the role. Do not delete or recreate membership.
-  const updatedMember = await prisma.projectMember.update({
-    where: {
-      projectId_userId: {
-        projectId,
-        userId: targetUserId,
-      },
-    },
-    data: {
-      role: newRole,
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-    },
-  });
-
-  return updatedMember;
 };

@@ -31,9 +31,12 @@ export const addMember: RequestHandler<ProjectParams> = async (
   next,
 ) => {
   try {
+    const access = projectAccessOf(res);
+
     const member = await memberServices.addMember(
       projectOf(res),
       req.body as AddMemberInput,
+      access.projectRole,
     );
     res.status(201).json({ data: member });
   } catch (err) {
@@ -48,8 +51,11 @@ export const removeMember: RequestHandler<ProjectMemberParams> = async (
 ) => {
   try {
     const { projectId, userId } = req.params;
-    await memberServices.removeMember(projectId, userId);
-    res.status(200).json({ data: { message: "Member removed successfully" } });
+    const access = projectAccessOf(res);
+    await memberServices.removeMember(projectId, userId, access.projectRole);
+    res.status(200).json({
+      data: { message: "Member removed successfully" },
+    });
   } catch (err) {
     next(err);
   }

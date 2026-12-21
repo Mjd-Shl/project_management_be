@@ -549,7 +549,7 @@ describe("archiving and restoring projects", () => {
       .post(`/api/v1/projects/${project.id}/restore`)
       .set(auth(ids.owner));
 
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 204);
     assert.equal(response.body.data.archivedAt, null);
   });
 
@@ -564,7 +564,7 @@ describe("archiving and restoring projects", () => {
       .post(`/api/v1/projects/${project.id}/restore`)
       .set(auth(ids.admin));
 
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 204);
     assert.equal(response.body.data.archivedAt, null);
   });
 
@@ -714,7 +714,7 @@ describe("archived project permissions", () => {
       .post(`/api/v1/projects/${project.id}/restore`)
       .set(auth(ids.owner));
 
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 204);
     assert.equal(response.body.data.archivedAt, null);
   });
 });
