@@ -7,7 +7,6 @@ import app from "../src/app";
 import { prisma } from "../src/services/database";
 import { generateAccessToken } from "../src/lib/tokens";
 import { assertNotProduction } from "../prisma/guard";
-import { conflict, notFound } from "../src/errors/httpError";
 
 assertNotProduction("task.test.ts");
 

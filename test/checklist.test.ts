@@ -490,7 +490,6 @@ describe("Checklist Items", () => {
 
     it("rejects duplicate item IDs", async () => {
       const first = await createChecklistItem("First");
-      const second = await createChecklistItem("Second");
 
       const response = await request(app)
         .patch(`/api/v1/tasks/${taskId}/checklist/order`)
