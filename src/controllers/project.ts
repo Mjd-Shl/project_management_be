@@ -145,7 +145,7 @@ export const unarchiveProject: RequestHandler<ProjectParams> = async (
       projectId,
       projectAccessOf(res),
     );
-    res.status(200).json({
+    res.status(204).json({
       data: unarchivedProject,
     });
   } catch (err) {

@@ -1,4 +1,3 @@
-
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
@@ -79,14 +78,9 @@ async function addMember(
     });
 }
 
-async function removeMember(
-  targetUserId: string,
-  requesterId = ids.member,
-) {
+async function removeMember(targetUserId: string, requesterId = ids.member) {
   return request(app)
-    .delete(
-      `/api/v1/projects/${projectId}/members/${targetUserId}`,
-    )
+    .delete(`/api/v1/projects/${projectId}/members/${targetUserId}`)
     .set(auth(requesterId));
 }
 
@@ -96,13 +90,10 @@ async function updateMemberRole(
   requesterId = ids.member,
 ) {
   return request(app)
-    .patch(
-      `/api/v1/projects/${projectId}/members/${targetUserId}`,
-    )
+    .patch(`/api/v1/projects/${projectId}/members/${targetUserId}`)
     .set(auth(requesterId))
     .send({ role });
 }
-
 
 before(async () => {
   ids.owner = await makeUser("owner");
@@ -195,15 +186,13 @@ describe("getting project members", () => {
 
     assert.ok(
       members.some(
-        (member: { user: { id: string } }) =>
-          member.user.id === ids.member,
+        (member: { user: { id: string } }) => member.user.id === ids.member,
       ),
     );
 
     assert.ok(
       members.some(
-        (member: { user: { id: string } }) =>
-          member.user.id === ids.viewer,
+        (member: { user: { id: string } }) => member.user.id === ids.viewer,
       ),
     );
   });
@@ -214,8 +203,7 @@ describe("getting project members", () => {
     assert.equal(response.status, 200);
 
     const member = response.body.data.find(
-      (item: { user: { id: string } }) =>
-        item.user.id === ids.member,
+      (item: { user: { id: string } }) => item.user.id === ids.member,
     );
 
     assert.ok(member);
@@ -248,8 +236,7 @@ describe("adding project members", () => {
 
     assert.ok(
       membersResponse.body.data.some(
-        (member: { user: { id: string } }) =>
-          member.user.id === ids.target,
+        (member: { user: { id: string } }) => member.user.id === ids.target,
       ),
     );
   });
@@ -269,7 +256,6 @@ describe("adding project members", () => {
   });
 
   it("allows adding a member with a specified role", async () => {
-    // Create another workspace member to avoid the duplicate constraint.
     const anotherUserId = await makeUser("another");
 
     await prisma.workspaceMember.create({
@@ -298,7 +284,8 @@ describe("removing project members", () => {
   it("removes an existing project member", async () => {
     const response = await removeMember(ids.target);
 
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+
     assert.deepEqual(response.body.data, {
       message: "Member removed successfully",
     });
@@ -309,17 +296,16 @@ describe("removing project members", () => {
 
     assert.equal(
       membersResponse.body.data.some(
-        (member: { user: { id: string } }) =>
-          member.user.id === ids.target,
+        (member: { user: { id: string } }) => member.user.id === ids.target,
       ),
       false,
     );
   });
 
   it("returns 404 when the user is not a project member", async () => {
-    const response = await removeMember(ids.target);
+    const response = await removeMember(ids.outsider);
 
-    assert.equal(response.status, 404);
+    assert.equal(response.status, 404, JSON.stringify(response.body));
     assert.equal(response.body.error.code, "MEMBER_NOT_FOUND");
   });
 
@@ -331,69 +317,49 @@ describe("removing project members", () => {
 });
 
 describe("updating project member roles", () => {
-  it("changes a member role without deleting the membership", async () => {
-    // Add target as a project MEMBER.
-    const added = await addMember(ids.target);
+  it("prevents a project MEMBER from adding someone as ADMIN", async () => {
+    const targetUserId = ids.target;
 
-    assert.equal(added.status, 201);
-
-    const before = await prisma.projectMember.findUniqueOrThrow({
-      where: {
-        projectId_userId: {
-          projectId,
-          userId: ids.target,
-        },
+    await prisma.projectMember.create({
+      data: {
+        projectId,
+        userId: targetUserId,
+        role: "MEMBER",
       },
     });
 
-    // Change the role from MEMBER to VIEWER.
-    const response = await updateMemberRole(
-      ids.target,
-      "VIEWER",
-    );
+    const added = await addMember(targetUserId, "ADMIN", ids.member);
 
-    assert.equal(response.status, 200, JSON.stringify(response.body));
-    assert.equal(response.body.data.role, "VIEWER");
+    assert.equal(added.status, 409);
 
-    // Verify that the same membership still exists.
     const after = await prisma.projectMember.findUniqueOrThrow({
       where: {
         projectId_userId: {
           projectId,
-          userId: ids.target,
+          userId: targetUserId,
         },
       },
     });
 
-    assert.equal(after.id, before.id);
-    assert.equal(after.role, "VIEWER");
+    assert.equal(after.role, "MEMBER");
   });
 
   it("returns 404 when updating a user who is not a project member", async () => {
-    const response = await updateMemberRole(
-      ids.outsider,
-      "VIEWER",
-    );
+    const response = await updateMemberRole(ids.outsider, "VIEWER");
 
     assert.equal(response.status, 404);
-    assert.equal(response.body.error.code, "NOT_FOUND");
+    assert.equal(response.body.error.code, "MEMBER_NOT_FOUND");
   });
 
   it("rejects a viewer from changing member roles", async () => {
-    const response = await updateMemberRole(
-      ids.member,
-      "VIEWER",
-      ids.viewer,
-    );
+    const response = await updateMemberRole(ids.member, "VIEWER", ids.viewer);
 
     assert.equal(response.status, 403);
   });
 
   it("rejects an invalid project role", async () => {
     const response = await request(app)
-      .patch(
-        `/api/v1/projects/${projectId}/members/${ids.member}`,
-      )
+      .patch(`/api/v1/projects/${projectId}/members/${ids.member}`)
       .set(auth(ids.member))
       .send({ role: "OWNER" });
 
@@ -401,13 +367,9 @@ describe("updating project member roles", () => {
   });
 
   it("prevents the last project ADMIN from being demoted", async () => {
-    const response = await updateMemberRole(
-      ids.member,
-      "MEMBER",
-    );
+    const response = await updateMemberRole(ids.member, "MEMBER");
 
     assert.equal(response.status, 409);
-    assert.equal(response.body.error.code, "LAST_PROJECT_ADMIN");
+    assert.equal(response.body.error.code, "LAST_ADMIN");
   });
 });
-

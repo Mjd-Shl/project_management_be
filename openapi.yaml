@@ -1390,7 +1390,7 @@ paths:
       summary: Restore an archived project
       operationId: restoreProject
       responses:
-        '200':
+        '204':
           description: Project restored successfully
           content:
             application/json:
