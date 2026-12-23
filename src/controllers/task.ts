@@ -2,7 +2,7 @@ import { RequestHandler } from "express";
 import * as taskServices from "../services/task";
 import {
   CreateTaskInput,
-  listTasksQuery,
+  ListTasksQuery,
   UpdateTaskInput,
 } from "../validators/task";
 import { userIdOf } from "../utils/locals";
@@ -32,8 +32,7 @@ export const getAllTasks: RequestHandler<ProjectTasksParams> = async (
 ) => {
   try {
     const { projectId } = req.params;
-    const query = listTasksQuery.parse(req.query);
-
+    const query = res.locals.validated as ListTasksQuery;
     const { data, pagination } = await taskServices.getAllTasks(
       projectId,
       query,
@@ -90,7 +89,7 @@ export const createTask: RequestHandler<ProjectTasksParams> = async (
     const task = await taskServices.createTask(
       projectId,
       userIdOf(res),
-      req.body as CreateTaskInput,
+      res.locals.validated as CreateTaskInput,
     );
 
     res.status(201).json({
@@ -110,7 +109,7 @@ export const updateTask: RequestHandler<TaskParams> = async (
     const { taskId } = req.params;
     const updatedTask = await taskServices.updateTask(
       taskId,
-      req.body as UpdateTaskInput,
+      res.locals.validated as UpdateTaskInput,
     );
     res.status(200).json({
       data: updatedTask,
@@ -177,7 +176,7 @@ export const assignTask: RequestHandler<TaskAssigneeParams> = async (
 ) => {
     try {
       const { taskId, userId } = req.params;
-      const task = await taskServices.assignTask(taskId, userId);
+      const task = await taskServices.assignTask(taskId, userId, userIdOf(res));
 
       res.status(200).json({ 
         data: task

@@ -3,6 +3,7 @@ import { authenticate } from "../middleware/authenticate";
 import { validate } from "../middleware/validate";
 import {
   addTaskSchema,
+  listTasksQuery,
   projectTasksParamsSchema,
   taskAssigneeParamsSchema,
   taskIdParamsSchema,
@@ -32,6 +33,7 @@ router.get(
   "/projects/:projectId/tasks",
   authenticate,
   validate(projectTasksParamsSchema, "params"),
+  validate(listTasksQuery, "query"),
   requireProjectAccess("read"),
   getAllTasks,
 );

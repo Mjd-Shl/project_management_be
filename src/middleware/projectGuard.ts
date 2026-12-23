@@ -13,7 +13,12 @@ type TaskParams = {
 };
 
 type ItemParams = { 
-  itemId: string 
+  itemId: string;
+  taskId: string;
+};
+
+type LabelParams = {
+  labelId: string;
 };
 
 type Permission =
@@ -110,6 +115,7 @@ const checkProjectAccess = async (
   }
 };
 
+
 export const requireProjectAccess = (
   permission: Permission,
 ): RequestHandler<ProjectParams> => {
@@ -154,6 +160,7 @@ export const requireTaskProjectAccess = (
   };
 };
 
+// Checks whether the logged-in user belongs to a workspace
 export const requireWorkspaceAccess: RequestHandler<{
   workspaceId: string;
 }> = async (req, res, next) => {
@@ -176,10 +183,6 @@ export const requireWorkspaceAccess: RequestHandler<{
   } catch (error) {
     next(error);
   }
-};
-
-type LabelParams = {
-  labelId: string;
 };
 
 export const requireLabelWorkspaceAccess: RequestHandler<LabelParams> = async (
@@ -219,6 +222,10 @@ export const requireLabelWorkspaceAccess: RequestHandler<LabelParams> = async (
       throw forbidden("You do not have access to this workspace");
     }
 
+    // Viewers can read labels but cannot modify or delete them.
+    if (membership.role === "VIEWER") {
+      throw forbidden("You do not have permission to modify labels");
+    }
     // 3. Store the label and workspace role for later middleware/controllers
     res.locals.label = label;
     res.locals.workspaceRole = membership.role;
@@ -236,76 +243,51 @@ export const requireChecklistItemEdit: RequestHandler<ItemParams> = async (
 ) => {
   try {
     const userId = res.locals.userId;
-    const { itemId } = req.params;
+    const { itemId, taskId } = req.params;
 
+    // 1. Find the checklist item and its task.
     const item = await prisma.checklistItem.findUnique({
-      where: { id: itemId },
+      where: {
+        id: itemId,
+      },
       select: {
         id: true,
+        taskId: true,
         task: {
           select: {
             projectId: true,
+            archivedAt: true,
           },
         },
       },
     });
 
-    if (!item) {
-      throw notFound("CHECKLIST_ITEM_NOT_FOUND", "Checklist item not found");
+    // 2. Check whether the item exists and belongs to the URL task.
+    if (item?.taskId !== taskId) {
+      throw notFound(
+        "CHECKLIST_ITEM_NOT_FOUND",
+        "Checklist item not found",
+      );
     }
 
-    const project = await prisma.project.findUnique({
-      where: { id: item.task.projectId },
-      select: {
-        id: true,
-        workspaceId: true,
-        archivedAt: true,
-      },
-    });
-
-    if (!project) {
-      throw notFound("PROJECT_NOT_FOUND", "Project not found");
+    // 3. Reject modifications to archived tasks.
+    if (item.task.archivedAt !== null) {
+      throw conflict(
+        "TASK_ARCHIVED",
+        "Archived task cannot be modified",
+      );
     }
 
-    if (project.archivedAt !== null) {
-      throw conflict("PROJECT_ARCHIVED", "Archived project cannot be modified");
-    }
+    await checkProjectAccess(
+      item.task.projectId,
+      userId,
+      "edit",
+      res,
+    );
 
-    const workspaceMember = await prisma.workspaceMember.findFirst({
-      where: {
-        workspaceId: project.workspaceId,
-        userId,
-      },
-      select: { role: true },
-    });
-
-    if (!workspaceMember) {
-      throw forbidden("You don't have access to this workspace");
-    }
-
-    const isWorkspaceAdmin =
-      workspaceMember.role === "OWNER" ||
-      workspaceMember.role === "ADMIN";
-
-    if (!isWorkspaceAdmin) {
-      const projectMember = await prisma.projectMember.findFirst({
-        where: {
-          projectId: project.id,
-          userId,
-        },
-        select: { role: true },
-      });
-
-      if (!projectMember) {
-        throw forbidden("You are not a member of this project");
-      }
-
-      if (projectMember.role === "VIEWER") {
-        throw forbidden("You have read-only access to this project");
-      }
-    }
-
+    // 4. Make the item available to the controller if needed.
     res.locals.checklistItem = item;
+
     next();
   } catch (error) {
     next(error);

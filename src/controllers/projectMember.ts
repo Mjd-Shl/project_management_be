@@ -33,7 +33,7 @@ export const addMember: RequestHandler<ProjectParams> = async (
   try {
     const member = await memberServices.addMember(
       projectOf(res),
-      req.body as AddMemberInput,
+      res.locals.validated as AddMemberInput,
     );
     res.status(201).json({ data: member });
   } catch (err) {
@@ -66,7 +66,7 @@ export const updateMemberRole: RequestHandler<ProjectMemberParams> = async (
     const updatedMember = await memberServices.updateMemberRole(
       projectId,
       userId,
-      req.body.role,
+      res.locals.validated.role,
       userIdOf(res),
       projectAccessOf(res),
     );

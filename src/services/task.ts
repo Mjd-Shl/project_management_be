@@ -1,12 +1,13 @@
 import { prisma } from "./database";
 import { generateNKeysBetween } from "fractional-indexing";
-import { badRequest, conflict, notFound } from "../errors/httpError";
+import { badRequest, conflict, notFound, prismaCode } from "../errors/httpError";
 import { TaskPriority } from "../generated/prisma/enums";
 import {
   CreateTaskInput,
   ListTasksQuery,
   UpdateTaskInput,
 } from "../validators/task";
+import { notifyTaskAssignments } from "./taskNotifications";
 
 const taskInclude = {
   project: {
@@ -18,6 +19,29 @@ const taskInclude = {
     select: {
       id: true,
       name: true,
+    },
+  },
+  assignees: {
+    select: {
+      assignedAt: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+  },
+  labels: {
+    select: {
+      label: {
+        select: {
+          id: true,
+          name: true,
+          color: true,
+        },
+      },
     },
   },
 };
@@ -45,27 +69,54 @@ type TaskWithRelations = {
     id: string;
     name: string;
   };
+  assignees: {
+    assignedAt: Date;
+    user: {
+      id: string;
+      name: string;
+      email: string;
+    };
+  }[];
+  labels: {
+    label: {
+      id: string;
+      name: string;
+      color: string;
+    };
+  }[];
 };
 
 const presentTask = (task: TaskWithRelations) => {
-  const { project, ...data } = task;
+  const { project, assignees, labels, ...data } = task;
 
   return {
     ...data,
     reference: `${project.key}-${task.number}`,
+    assignees: assignees.map((assignment) => ({
+      id: assignment.user.id,
+      name: assignment.user.name,
+      email: assignment.user.email,
+      assignedAt: assignment.assignedAt,
+    })),
+
+    labels: labels.map((taskLabel) => ({
+      id: taskLabel.label.id,
+      name: taskLabel.label.name,
+      color: taskLabel.label.color,
+    })),
   };
 };
 
 export const getAllTasks = async (
   projectId: string,
-  options: ListTasksQuery,
+  query: ListTasksQuery,
 ) => {
-  const page = options.page ?? 1;
-  const pageSize = options.pageSize ?? 20;
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? 20;
 
   const where = {
     projectId,
-    archivedAt: null,
+    archivedAt: query.archived ? { not: null } : null,
   };
 
   const [tasks, total] = await prisma.$transaction([
@@ -228,7 +279,7 @@ export const createTask = async (
       include: taskInclude,
     });
 
-    return task;
+    return presentTask(task);
   });
 };
 
@@ -355,6 +406,7 @@ export const restoreTask = async (taskId: string) => {
 export const assignTask = async (
   taskId: string,
   userId: string,
+  actorId: string,
 ) => {
   // 1. Check whether the task exists
   const task = await prisma.task.findUnique({
@@ -410,13 +462,28 @@ export const assignTask = async (
     );
   }
 
-  // 4. Create the assignment
-  await prisma.taskAssignee.create({
-    data: {
-      taskId,
-      userId,
-    },
-  });
+  // 4. Create the assignment 
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.taskAssignee.create({
+        data: {
+          taskId,
+          userId,
+        },
+      });
+
+      await notifyTaskAssignments(
+        tx,
+        taskId,
+        userId,
+        [actorId],
+      );
+    });
+  } catch (error) {
+    if (prismaCode(error) === "P2002")
+      throw conflict("ALREADY_ASSIGNED", "User is already assigned to this task");
+    throw error;
+  }
 
   // 5. Return the updated task
   const updatedTask = await prisma.task.findUniqueOrThrow({

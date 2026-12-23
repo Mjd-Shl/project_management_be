@@ -21,6 +21,7 @@ import {
   removeLabelFromTask,
   updateLabel,
 } from "../controllers/label";
+import { requireWorkspaceRole } from "../middleware/workspaceGuard";
 
 const router = Router();
 
@@ -36,7 +37,7 @@ router.post(
   "/workspaces/:workspaceId/labels",
   authenticate,
   validate(workspaceLabelParamsSchema, "params"),
-  requireWorkspaceAccess,
+  requireWorkspaceRole("MEMBER"),
   validate(createLabelSchema, "body"),
   createLabel,
 );

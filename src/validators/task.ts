@@ -24,15 +24,15 @@ export const addTaskSchema = z.object({
   title: title,
   description: z.string().trim().max(5000).nullish(),
   priority: z.enum(TaskPriority),
-  dueDate: z.coerce.date().optional(),
+  dueDate: z.coerce.date().nullish(),
   columnId: z.string().min(1),
 });
 
 export const updateTaskSchema = z.object({
     title: title.optional(),
-    description: z.string().trim().max(5000).optional(),
+    description: z.string().trim().max(5000).nullish(),
     priority: z.enum(TaskPriority).optional(),
-    dueDate: z.coerce.date().optional(),
+    dueDate: z.coerce.date().nullish(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "At least one field must be provided",

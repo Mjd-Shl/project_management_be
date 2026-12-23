@@ -5,6 +5,25 @@ import type {
   CreateChecklistItemInput,
   UpdateChecklistItemInput,
 } from "../validators/checklist";
+import { ensureTaskNotArchived } from "../utils/ensureTaskNotArchived";
+
+const getChecklistItem = async (id: string) => {
+  const item = await prisma.checklistItem.findUnique({
+    where: { id: id },
+    select: { 
+      id: true,
+      taskId: true,
+    },
+  });
+
+  if (!item) {
+    throw notFound("CHECKLIST_ITEM_NOT_FOUND", "Checklist item not found");
+  }
+  
+  const taskId = item.taskId;
+
+  await ensureTaskNotArchived(taskId);
+}
 
 export const getChecklistItems = async (taskId: string) => {
   return prisma.checklistItem.findMany({
@@ -17,14 +36,8 @@ export const createChecklistItem = async (
   taskId: string,
   data: CreateChecklistItemInput,
 ) => {
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: { id: true },
-  });
 
-  if (!task) {
-    throw notFound("TASK_NOT_FOUND", "Task not found");
-  }
+  await ensureTaskNotArchived(taskId);
 
   const lastItem = await prisma.checklistItem.findFirst({
     where: { taskId },
@@ -53,13 +66,7 @@ export const updateChecklistItem = async (
   itemId: string,
   data: UpdateChecklistItemInput,
 ) => {
-  const item = await prisma.checklistItem.findUnique({
-    where: { id: itemId },
-  });
-
-  if (!item) {
-    throw notFound("CHECKLIST_ITEM_NOT_FOUND", "Checklist item not found");
-  }
+  await getChecklistItem(itemId);
 
   return prisma.checklistItem.update({
     where: { id: itemId },
@@ -75,15 +82,8 @@ export const updateChecklistItem = async (
 };
 
 export const deleteChecklistItem = async (itemId: string) => {
-  const item = await prisma.checklistItem.findUnique({
-    where: { id: itemId },
-    select: { id: true },
-  });
-
-  if (!item) {
-    throw notFound("CHECKLIST_ITEM_NOT_FOUND", "Checklist item not found");
-  }
-
+  await getChecklistItem(itemId);
+  
   return await prisma.checklistItem.delete({
     where: { id: itemId },
   });

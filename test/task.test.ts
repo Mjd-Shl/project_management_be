@@ -393,6 +393,37 @@ describe("listing tasks", () => {
 
     assert.equal(response.status, 200);
   });
+  it("returns archived tasks when archived=true", async () => {
+    const task = await createTask("Archived list task");
+
+    const archiveResponse = await request(app)
+      .post(`/api/v1/tasks/${task.id}/archive`)
+      .set(auth(ids.member));
+
+    assert.equal(
+      archiveResponse.status,
+      200,
+      JSON.stringify(archiveResponse.body),
+    );
+    const archivedTask = await prisma.task.findUnique({
+      where: { id: task.id },
+      select: { id: true, archivedAt: true },
+    });
+
+    assert.ok(archivedTask?.archivedAt);
+
+    const response = await request(app)
+      .get(`/api/v1/projects/${projectId}/tasks?archived=true`)
+      .set(auth(ids.member));
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+
+    assert.ok(
+      response.body.data.some(
+        (item: { id: string }) => item.id === task.id,
+      ),
+    );
+  });
 });
 
 describe("getting a task by ID", () => {
@@ -592,6 +623,53 @@ describe("updating tasks", () => {
       });
 
     assert.equal(response.status, 404);
+  });
+  it("allows clearing a task description with null", async () => {
+    const task = await createTask("Clear description task");
+
+    const response = await request(app)
+      .patch(`/api/v1/tasks/${task.id}`)
+      .set(auth(ids.member))
+      .send({
+        description: null,
+      });
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.data.description, null);
+  });
+  it("allows setting and clearing a task due date", async () => {
+    const task = await createTask("Due date task");
+
+    const dueDate = "2027-01-15T00:00:00.000Z";
+
+    const setResponse = await request(app)
+      .patch(`/api/v1/tasks/${task.id}`)
+      .set(auth(ids.member))
+      .send({
+        dueDate,
+      });
+
+    assert.equal(setResponse.status, 200, JSON.stringify(setResponse.body));
+
+    assert.equal(
+      new Date(setResponse.body.data.dueDate).toISOString(),
+      dueDate,
+    );
+
+    const clearResponse = await request(app)
+      .patch(`/api/v1/tasks/${task.id}`)
+      .set(auth(ids.member))
+      .send({
+        dueDate: null,
+      });
+
+    assert.equal(
+      clearResponse.status,
+      200,
+      JSON.stringify(clearResponse.body),
+    );
+
+    assert.equal(clearResponse.body.data.dueDate, null);
   });
 });
 
@@ -794,6 +872,23 @@ describe("assigning task members", () => {
 
     assert.equal(response.status, 409);
     assert.equal(response.body.error.code, "TASK_ARCHIVED");
+  });
+  it("does not allow assigning the same user twice", async () => {
+    const task = await createTask("Duplicate assignment");
+
+    await makeProjectMember(ids.memberB);
+
+    const firstResponse = await request(app)
+      .post(`/api/v1/tasks/${task.id}/assignees/${ids.memberB}`)
+      .set(auth(ids.member));
+
+    assert.ok([200, 201].includes(firstResponse.status));
+
+    const secondResponse = await request(app)
+      .post(`/api/v1/tasks/${task.id}/assignees/${ids.memberB}`)
+      .set(auth(ids.member));
+
+    assert.equal(secondResponse.status, 409);
   });
 });
 

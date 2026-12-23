@@ -1,4 +1,3 @@
-
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
@@ -124,7 +123,7 @@ async function beforeSetup() {
             },
             {
             userId: ids.viewer,
-            role: "MEMBER",
+            role: "VIEWER",
             },
         ],
         },
@@ -221,6 +220,32 @@ describe("getting workspace labels", () => {
 });
 
 describe("adding workspace labels", () => {
+  it("does not allow creating two labels with the same name in a workspace", async () => {
+    const name = `Duplicate ${randomUUID()}`;
+
+    await createLabel(name);
+
+    const response = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/labels`)
+      .set(auth(ids.member))
+      .send({
+        name,
+        color: "#EF4444",
+      });
+
+    assert.equal(response.status, 409);
+  });
+  it("does not allow a workspace viewer to create a label", async () => {
+    const response = await request(app)
+      .post(`/api/v1/workspaces/${workspaceId}/labels`)
+      .set(auth(ids.viewer))
+      .send({
+        name: `Viewer Label ${randomUUID()}`,
+        color: "#EF4444",
+      });
+
+    assert.equal(response.status, 403);
+  });
   it("allows a workspace member to create a label", async () => {
     const response = await request(app)
       .post(`/api/v1/workspaces/${workspaceId}/labels`)
@@ -257,7 +282,7 @@ describe("adding workspace labels", () => {
         color: "#EF4444",
       });
 
-    assert.equal(response.status, 403);
+    assert.equal(response.status, 404);
   });
 
   it("does not allow an unauthenticated user to create a label", async () => {
@@ -295,7 +320,7 @@ describe("adding workspace labels", () => {
     assert.equal(response.status, 400);
   });
 
-  it("returns 403 when creating a label in an unknown workspace", async () => {
+  it("returns 404 when creating a label in an unknown workspace", async () => {
     const response = await request(app)
       .post(`/api/v1/workspaces/${randomUUID()}/labels`)
       .set(auth(ids.member))
@@ -304,11 +329,48 @@ describe("adding workspace labels", () => {
         color: "#EF4444",
       });
 
-    assert.equal(response.status, 403);
+    assert.equal(response.status, 404);
   });
 });
 
 describe("updating a label", () => {
+  it("does not allow a workspace viewer to update a label", async () => {
+    const label = await createLabel();
+
+    const response = await request(app)
+      .patch(`/api/v1/labels/${label.id}`)
+      .set(auth(ids.viewer))
+      .send({
+        name: `Unauthorized ${randomUUID()}`,
+      });
+
+    assert.equal(response.status, 403);
+
+    const unchangedLabel = await prisma.label.findUnique({
+      where: { id: label.id },
+    });
+
+    assert.equal(unchangedLabel?.name, label.name);
+  });
+  it("does not allow renaming a label to an existing label name", async () => {
+    const firstLabel = await createLabel(`First ${randomUUID()}`);
+    const secondLabel = await createLabel(`Second ${randomUUID()}`);
+
+    const response = await request(app)
+      .patch(`/api/v1/labels/${firstLabel.id}`)
+      .set(auth(ids.member))
+      .send({
+        name: secondLabel.name,
+      });
+
+    assert.equal(response.status, 409);
+
+    const unchangedLabel = await prisma.label.findUnique({
+      where: { id: firstLabel.id },
+    });
+
+    assert.equal(unchangedLabel?.name, firstLabel.name);
+  });
   it("allows a workspace member to update a label name", async () => {
     const label = await createLabel();
 
@@ -406,6 +468,21 @@ describe("updating a label", () => {
 });
 
 describe("deleting a label", () => {
+  it("does not allow a workspace viewer to delete a label", async () => {
+    const label = await createLabel();
+
+    const response = await request(app)
+      .delete(`/api/v1/labels/${label.id}`)
+      .set(auth(ids.viewer));
+
+    assert.equal(response.status, 403);
+
+    const existingLabel = await prisma.label.findUnique({
+      where: { id: label.id },
+    });
+
+    assert.ok(existingLabel);
+  });
   it("allows a workspace member to delete a label", async () => {
     const label = await createLabel();
 

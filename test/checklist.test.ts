@@ -224,6 +224,22 @@ describe("Checklist Items", () => {
   });
 
   describe("adding task checklists", () => {
+    it("rejects an unauthenticated request when creating an item", async () => {
+      const response = await request(app)
+        .post(`/api/v1/tasks/${taskId}/checklist`)
+        .send({ content: "Unauthenticated item" });
+
+      assert.equal(response.status, 401);
+    });
+    it("rejects an outsider from creating a checklist item", async () => {
+      const response = await request(app)
+        .post(`/api/v1/tasks/${taskId}/checklist`)
+        .set(auth(ids.outsider))
+        .send({ content: "Outsider item" });
+
+      assert.equal(response.status, 403);
+    });
+
     it("allows a project member to create a checklist item", async () => {
       const response = await request(app)
         .post(`/api/v1/tasks/${taskId}/checklist`)
@@ -287,6 +303,59 @@ describe("Checklist Items", () => {
   });
 
   describe("updating task checklist", () => {
+    it("rejects updating a checklist item on an archived task", async () => {
+      const task = await createTask("Archived checklist task");
+
+      const itemResponse = await request(app)
+        .post(`/api/v1/tasks/${task.id}/checklist`)
+        .set(auth(ids.member))
+        .send({ content: "Archived task item" });
+
+      assert.equal(itemResponse.status, 201);
+
+      const archiveResponse = await request(app)
+        .post(`/api/v1/tasks/${task.id}/archive`)
+        .set(auth(ids.member));
+
+      assert.equal(archiveResponse.status, 200);
+
+      const response = await request(app)
+        .patch(`/api/v1/tasks/${task.id}/checklist/${itemResponse.body.data.id}`)
+        .set(auth(ids.member))
+        .send({ content: "Updated archived item" });
+
+      assert.equal(response.status, 409);
+      assert.equal(response.body.error.code, "TASK_ARCHIVED");
+    });
+    it("rejects updating an item through a different task URL", async () => {
+      const firstTask = await createTask("First task");
+      const secondTask = await createTask("Second task");
+
+      const itemResponse = await request(app)
+        .post(`/api/v1/tasks/${firstTask.id}/checklist`)
+        .set(auth(ids.member))
+        .send({ content: "First task item" });
+
+      assert.equal(itemResponse.status, 201);
+
+      const response = await request(app)
+        .patch(`/api/v1/tasks/${secondTask.id}/checklist/${itemResponse.body.data.id}`)
+        .set(auth(ids.member))
+        .send({ content: "Trying to update from another task" });
+
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.code, "CHECKLIST_ITEM_NOT_FOUND");
+    });
+    it("rejects an outsider from updating an item", async () => {
+      const item = await createChecklistItem();
+
+      const response = await request(app)
+        .patch(`/api/v1/tasks/${taskId}/checklist/${item.id}`)
+        .set(auth(ids.outsider))
+        .send({ content: "Outsider update" });
+
+      assert.equal(response.status, 403);
+    });
     it("allows a project member to update item content", async () => {
       const item = await createChecklistItem("Old content");
 
@@ -389,6 +458,15 @@ describe("Checklist Items", () => {
   });
 
   describe("deleting task checklists", () => {
+    it("rejects an outsider from deleting an item", async () => {
+      const item = await createChecklistItem();
+
+      const response = await request(app)
+        .delete(`/api/v1/tasks/${taskId}/checklist/${item.id}`)
+        .set(auth(ids.outsider));
+
+      assert.equal(response.status, 403);
+    });
     it("allows a project member to delete an item", async () => {
       const item = await createChecklistItem("Delete this item");
 
@@ -427,6 +505,16 @@ describe("Checklist Items", () => {
   });
 
   describe("reording checklist", () => {
+    it("rejects an unauthenticated request when reordering items", async () => {
+      const first = await createChecklistItem("First");
+      const second = await createChecklistItem("Second");
+
+      const response = await request(app)
+        .patch(`/api/v1/tasks/${taskId}/checklist/order`)
+        .send({ itemIds: [second.id, first.id] });
+
+      assert.equal(response.status, 401);
+    });
     it("allows a project member to reorder checklist items", async () => {
       // Create a new task specifically for this test
       const taskResponse = await request(app)

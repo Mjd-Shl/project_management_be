@@ -1,6 +1,8 @@
 import { prisma } from "./database";
-import { conflict, notFound } from "../errors/httpError";
-import { CreateLabelInput, UpdateLabelInput } from "../validators/label";
+import { conflict, notFound, prismaCode } from "../errors/httpError";
+import { UpdateLabelInput } from "../validators/label";
+import { ensureTaskNotArchived } from "../utils/ensureTaskNotArchived";
+import { CreateLabelInput } from "../validators/label";
 
 export const getWorkspaceLabels = async (workspaceId: string) => {
   return prisma.label.findMany({
@@ -29,15 +31,22 @@ export const createLabel = async (
     );
   }
 
-  const label = await prisma.label.create({
-    data: {
-      workspaceId,
-      name: data.name,
-      color: data.color,
-    },
-  });
+  try{
+    const label = await prisma.label.create({
+      data: {
+        workspaceId,
+        name: data.name,
+        color: data.color,
+      },
+    });
 
-  return label;
+    return label;
+
+  }catch(error){
+    if(prismaCode(error) === "P2002")
+      throw conflict("ALREADY_LABEL", "This label is already exists in workspace")
+    throw error
+  }
 };
 
 export const updateLabel = async (labelId: string, data: UpdateLabelInput) => {
@@ -67,22 +76,30 @@ export const updateLabel = async (labelId: string, data: UpdateLabelInput) => {
     }
   }
 
-  return prisma.label.update({
-    where: { id: labelId },
-    data: {
-      ...(data.name !== undefined && {
-        name: data.name,
-      }),
-      ...(data.color !== undefined && {
-        color: data.color,
-      }),
-    },
-  });
+  try{
+    return await prisma.label.update({
+      where: { id: labelId },
+      data: {
+        ...(data.name !== undefined && {
+          name: data.name,
+        }),
+        ...(data.color !== undefined && {
+          color: data.color,
+        }),
+      },
+    });
+  }catch(error){
+    if(prismaCode(error) === "P2002")
+      throw conflict("ALREADY_LABEL", "This label name is already exists in workspace")
+    throw error
+  }
 };
 
 export const deleteLabel = async (labelId: string) => {
   const label = await prisma.label.findUnique({
-    where: { id: labelId },
+    where: { 
+      id: labelId
+    },
   });
 
   if (!label) {
@@ -99,16 +116,33 @@ export const attachLabelToTask = async (taskId: string, labelId: string) => {
   const [task, label] = await prisma.$transaction([
     prisma.task.findUnique({
       where: { id: taskId },
-      select: { id: true, project: { select: { workspaceId: true } } },
+      select: { 
+        id: true, 
+        archivedAt: true,
+        project: { 
+          select: { 
+            workspaceId: true 
+          } 
+        } 
+      },
     }),
     prisma.label.findUnique({
-      where: { id: labelId },
-      select: { id: true, workspaceId: true },
+      where: { 
+        id: labelId 
+      },
+      select: { 
+        id: true, 
+        workspaceId: true 
+      },
     }),
   ]);
 
   if (!task) {
     throw notFound("TASK_NOT_FOUND", "Task not found");
+  }
+  
+  if (task.archivedAt !== null) {
+    throw conflict("TASK_ARCHIVED", "Archived task cannot be modified");
   }
 
   if (!label) {
@@ -135,13 +169,20 @@ export const attachLabelToTask = async (taskId: string, labelId: string) => {
     );
   }
 
-  return prisma.taskLabel.create({
-    data: { taskId, labelId },
-    include: { label: true },
-  });
+  try{
+    return await prisma.taskLabel.create({
+      data: { taskId, labelId },
+      include: { label: true },
+    });
+  }catch(error){
+    if(prismaCode(error) === "P2002")
+      throw conflict("ALREADY_LABEL", "This label name is already exists in workspace")
+    throw error
+  }
 };
 
 export const removeLabelFromTask = async (taskId: string, labelId: string) => {
+  await ensureTaskNotArchived(taskId);
   const taskLabel = await prisma.taskLabel.findUnique({
     where: {
       taskId_labelId: { taskId, labelId },

@@ -1,9 +1,9 @@
 import type { RequestHandler } from "express";
 import * as checklistServices from "../services/checklist";
 import {
-  createChecklistItemSchema,
-  reorderChecklistSchema,
-  updateChecklistItemSchema,
+  CreateChecklistItemInput,
+  ReorderChecklistInput,
+  UpdateChecklistItemInput,
 } from "../validators/checklist";
 
 type TaskParams = {
@@ -36,9 +36,11 @@ export const createChecklistItem: RequestHandler<TaskParams> = async (
 ) => {
   try {
     const taskId = req.params.taskId;
-    const data = createChecklistItemSchema.parse(req.body);
 
-    const item = await checklistServices.createChecklistItem(taskId, data);
+    const item = await checklistServices.createChecklistItem(
+      taskId, 
+      res.locals.validated as CreateChecklistItemInput
+    );
 
     res.status(201).json({ data: item });
   } catch (error) {
@@ -53,9 +55,11 @@ export const updateChecklistItem: RequestHandler<ItemParams> = async (
 ) => {
   try {
     const itemId = req.params.itemId;
-    const data = updateChecklistItemSchema.parse(req.body);
 
-    const item = await checklistServices.updateChecklistItem(itemId, data);
+    const item = await checklistServices.updateChecklistItem(
+      itemId, 
+      res.locals.validated as UpdateChecklistItemInput
+    );
 
     res.status(200).json({ data: item });
   } catch (error) {
@@ -84,7 +88,7 @@ export const reorderChecklistItems: RequestHandler<TaskParams> = async (
   next,
 ) => {
   try {
-    const { itemIds } = reorderChecklistSchema.parse(req.body);
+    const { itemIds } = res.locals.validated as ReorderChecklistInput;
     const taskId = req.params.taskId;
 
     const items = await checklistServices.reorderChecklistItems(
