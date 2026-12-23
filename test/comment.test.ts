@@ -1,4 +1,5 @@
-import { after, before, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
+import { setTestMailSender, type EmailMessage } from "../src/services/mail";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { randomUUID } from "node:crypto";
@@ -9,6 +10,8 @@ import { generateAccessToken } from "../src/lib/tokens";
 import { assertNotProduction } from "../prisma/guard";
 
 assertNotProduction("comment.test.ts");
+
+const emails: EmailMessage[] = [];
 
 const RUN = `comment-test-${randomUUID()}`;
 
@@ -32,6 +35,7 @@ async function makeUser(name: string): Promise<string> {
       name,
       email: `${RUN}-${name}@test.local`,
       passwordHash,
+      emailNotifications: true,
     },
   });
 
@@ -116,6 +120,12 @@ before(async () => {
   taskId = task.id;
 });
 
+beforeEach(() => {
+  emails.length = 0;
+  setTestMailSender(async (message) => {
+    emails.push(message);
+  });
+});
 after(async () => {
   try {
     await prisma.workspace.deleteMany({
@@ -126,6 +136,7 @@ after(async () => {
       where: { email: { startsWith: RUN } },
     });
   } finally {
+    setTestMailSender();
     await prisma.$disconnect();
   }
 });
@@ -255,6 +266,10 @@ describe("comments", () => {
     });
 
     assert.ok(notification);
+
+    assert.equal(emails.length, 1);
+    assert.equal(emails[0]?.to, `${RUN}-viewer@test.local`);
+    assert.equal(emails[0]?.subject, "You have been mentioned");
   });
 
   it("notifies only newly mentioned users when a comment is edited", async () => {
@@ -263,6 +278,11 @@ describe("comments", () => {
       ids.member,
       `Hello @[Viewer](${ids.viewer})`,
     );
+
+    const emailsBeforeUpdate = emails.length;
+
+    assert.equal(emailsBeforeUpdate, 1);
+    assert.equal(emails[0]?.to, `${RUN}-viewer@test.local`);
 
     assert.equal(created.status, 201);
 
@@ -278,6 +298,9 @@ describe("comments", () => {
 
     assert.equal(updated.status, 200);
 
+    assert.equal(emails.length, emailsBeforeUpdate + 1);
+
+    assert.equal(emails[emails.length - 1]?.to, `${RUN}-admin@test.local`);
     //Retrieve all mention notifications for this comment
     const notifications = await prisma.notification.findMany({
       where: {
@@ -302,5 +325,45 @@ describe("comments", () => {
     );
 
     assert.equal(notifications.length, 2);
+  });
+
+  it("does not allow editing or deleting comments in an archived project", async () => {
+    //Create both comments before archiving the project
+    const commentToEdit = await createComment(
+      ids.member,
+      "Comment that cannot be edited",
+    );
+
+    const commentToDelete = await createComment(
+      ids.member,
+      "Comment that cannot be deleted",
+    );
+
+    assert.equal(commentToEdit.status, 201);
+    assert.equal(commentToDelete.status, 201);
+
+    //Archive the project
+    const archived = await request(app)
+      .post(`/api/v1/projects/${projectId}/archive`)
+      .set(auth(ids.member));
+
+    assert.equal(archived.status, 200);
+
+    //Try to edit an existing comment
+    const editResponse = await request(app)
+      .patch(`/api/v1/comments/${commentToEdit.body.data.id}`)
+      .set(auth(ids.member))
+      .send({ body: "Trying to edit an archived comment" });
+
+    assert.equal(editResponse.status, 409);
+    assert.equal(editResponse.body.error.code, "PROJECT_ARCHIVED");
+
+    //Try to delete an existing comment
+    const deleteResponse = await request(app)
+      .delete(`/api/v1/comments/${commentToDelete.body.data.id}`)
+      .set(auth(ids.member));
+
+    assert.equal(deleteResponse.status, 409);
+    assert.equal(deleteResponse.body.error.code, "PROJECT_ARCHIVED");
   });
 });

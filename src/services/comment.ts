@@ -2,6 +2,7 @@ import { prisma } from "./database";
 import { forbidden, notFound } from "../errors/httpError";
 import type { Access } from "../utils/projectAccess";
 import { notifyTaskMentions } from "./taskNotifications";
+import { sendNotificationEmails } from "./notification";
 
 // Extract mentioned user IDs from the comment body.
 const extractMentionedUserIds = (body: string): string[] => {
@@ -79,7 +80,7 @@ export const createComment = async (
     mentionedUserIds,
   );
 
-  return prisma.$transaction(async (tx) => {
+  const { comment, notificationIds } = await prisma.$transaction(async (tx) => {
     const comment = await tx.comment.create({
       data: {
         taskId,
@@ -101,10 +102,19 @@ export const createComment = async (
       },
     });
 
-    await notifyTaskMentions(tx, comment.id, validUserIds);
+    const notificationIds = await notifyTaskMentions(
+      tx,
+      comment.id,
+      validUserIds,
+    );
 
-    return comment;
+    return { comment, notificationIds };
   });
+
+  //send emails only after the transaction commits
+  await sendNotificationEmails(notificationIds);
+
+  return comment;
 };
 
 // Update a comment, replace its mentions, and notify newly mentioned users.
@@ -148,33 +158,44 @@ export const updateComment = async (
     (mentionedUserId) => !previousMentionIds.has(mentionedUserId),
   );
 
-  return prisma.$transaction(async (tx) => {
-    const updatedComment = await tx.comment.update({
-      where: { id: commentId },
-      data: {
-        body,
-        editedAt: new Date(),
-        mentions: {
-          deleteMany: {},
-          create: validUserIds.map((mentionedUserId) => ({
-            mentionedUserId,
-          })),
+  const { updatedComment, notificationIds } = await prisma.$transaction(
+    async (tx) => {
+      const updatedComment = await tx.comment.update({
+        where: { id: commentId },
+        data: {
+          body,
+          editedAt: new Date(),
+          mentions: {
+            deleteMany: {},
+            create: validUserIds.map((mentionedUserId) => ({
+              mentionedUserId,
+            })),
+          },
         },
-      },
-      select: {
-        id: true,
-        taskId: true,
-        authorId: true,
-        body: true,
-        createdAt: true,
-        editedAt: true,
-      },
-    });
+        select: {
+          id: true,
+          taskId: true,
+          authorId: true,
+          body: true,
+          createdAt: true,
+          editedAt: true,
+        },
+      });
 
-    await notifyTaskMentions(tx, commentId, newlyMentionedUserIds);
+      const notificationIds = await notifyTaskMentions(
+        tx,
+        commentId,
+        newlyMentionedUserIds,
+      );
 
-    return updatedComment;
-  });
+      return { updatedComment, notificationIds };
+    },
+  );
+
+  //send emails only after the transaction commits
+  await sendNotificationEmails(notificationIds);
+
+  return updatedComment;
 };
 
 // Delete a comment if the user is its author or an administrator.

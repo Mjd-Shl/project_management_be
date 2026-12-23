@@ -50,7 +50,7 @@ router.patch(
   validate(commentParamsSchema, "params"),
   validate(commentBodySchema, "body"),
   resolveCommentProject,
-  requireProjectAccess("read"),
+  requireProjectAccess("create"),
   updateComment,
 );
 
@@ -60,7 +60,7 @@ router.delete(
   authenticate,
   validate(commentParamsSchema, "params"),
   resolveCommentProject,
-  requireProjectAccess("read"),
+  requireProjectAccess("create"),
   deleteComment,
 );
 
