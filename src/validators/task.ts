@@ -23,7 +23,7 @@ const title = z.string().trim().min(2).max(200);
 export const addTaskSchema = z.object({
   title: title,
   description: z.string().trim().max(5000).nullish(),
-  priority: z.enum(TaskPriority),
+  priority: z.enum(TaskPriority).optional(),
   dueDate: z.coerce.date().nullish(),
   columnId: z.string().min(1),
 });
@@ -45,6 +45,14 @@ export const listTasksQuery = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  columnId: z.string().min(1).optional(),
+  assigneeId: z.string().min(1).optional(),
+  priority: z.nativeEnum(TaskPriority).optional(),
+  search: z.string().trim().min(1).optional(),
+  sortBy: z
+  .enum(["createdAt", "updatedAt", "dueDate", "title", "priority", "position"])
+  .default("position"),
+  sortOrder: z.enum(["asc", "desc"]).default("asc"),
 });
 
 export type CreateTaskInput = z.infer<typeof addTaskSchema>;

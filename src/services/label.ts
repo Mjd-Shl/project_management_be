@@ -44,7 +44,7 @@ export const createLabel = async (
 
   }catch(error){
     if(prismaCode(error) === "P2002")
-      throw conflict("ALREADY_LABEL", "This label is already exists in workspace")
+      throw conflict("LABEL_ALREADY_EXISTS", "This label is already exists in workspace")
     throw error
   }
 };
@@ -90,7 +90,7 @@ export const updateLabel = async (labelId: string, data: UpdateLabelInput) => {
     });
   }catch(error){
     if(prismaCode(error) === "P2002")
-      throw conflict("ALREADY_LABEL", "This label name is already exists in workspace")
+      throw conflict("LABEL_ALREADY_EXISTS", "This label name is already exists in workspace")
     throw error
   }
 };
@@ -176,7 +176,7 @@ export const attachLabelToTask = async (taskId: string, labelId: string) => {
     });
   }catch(error){
     if(prismaCode(error) === "P2002")
-      throw conflict("ALREADY_LABEL", "This label name is already exists in workspace")
+      throw conflict("LABEL_ALREADY_EXISTS", "This label name is already exists in workspace")
     throw error
   }
 };

@@ -2154,15 +2154,24 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Task"
-        "401":
-          description: Unauthorized
-        "403":
-          description: Insufficient permissions
-        "404":
-          description: Task not found
-        "409":
-          description: Task is already archived
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+                example:
+                  data:
+                    id: cmhtask123
+                    reference: WEB-18
+                    archivedAt: "2026-11-27"   
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /tasks/{taskId}/restore:
     parameters:
@@ -2180,15 +2189,124 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Task"
-        "401":
-          description: Unauthorized
-        "403":
-          description: Insufficient permissions
-        "404":
-          description: Task not found
-        "409":
-          description: Task is not archived`
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+              example:
+                data:
+                  id: cmhtask123
+                  reference: WEB-18
+                  archivedAt: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  
+  /tasks/{taskId}/assignees/{userId}:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+            type: string
+      - name: userId
+        in: path
+        required: true
+        description: ID of the user to assign
+        schema:
+          type: string
+    post:
+      summary: Assign a user to a task
+      operationId: assignTask
+      responses:
+        "200":
+          description: User assigned successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  number: 18
+                  reference: WEB-18
+                  title: Implement login page
+                  description: Create the login interface
+                  priority: HIGH
+                  position: a1V
+                  archivedAt: null
+                  completedAt: null
+                  completedById: null
+                  creatorId: cmhuser123
+                  assigneeIds: 
+                    - cmhuser123
+                    - cmhuser456
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      summary: Remove an assignee from a task
+      operationId: removeTaskAssignee
+      responses:
+        "200":
+          description: Remove an assignee from a task
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  number: 18
+                  reference: WEB-18
+                  title: Implement login page
+                  description: Create the login interface
+                  priority: HIGH
+                  position: a1V
+                  archivedAt: null
+                  completedAt: null
+                  completedById: null
+                  creatorId: cmhuser123
+                  assigneeIds: 
+                    - cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'                 
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'  
   
   /tasks/{taskId}/move:
     parameters:
@@ -2251,64 +2369,6 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /tasks/{taskId}/labels:
-    parameters:
-      - name: taskId
-        in: path
-        required: true
-        schema:
-          type: string
-    patch:
-      summary: Replace a task's labels
-      operationId: updateTaskLabels
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [labelIds]
-              properties:
-                labelIds:
-                  type: array
-                  items:
-                    type: string
-            example:
-              labelIds:
-                - cmhlabel123
-                - cmhlabel456
-      responses:
-        '200':
-          description: Task labels updated successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Label'
-              example:
-                data:
-                  - id: cmhlabel123
-                    name: Bug
-                    color: '#FF0000'
-                    workspaceId: cmhworkspace123
-                  - id: cmhlabel456
-                    name: Frontend
-                    color: '#0000FF'
-                    workspaceId: cmhworkspace123
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
   /labels/{labelId}:
     parameters:
       - name: labelId
@@ -2341,7 +2401,7 @@ paths:
         "404":
           $ref: '#/components/responses/NotFound'
         "409":
-          $ref: '#/components/response/Conflict'
+          $ref: '#/components/responses/Conflict'
     delete:
       summary: Delete a label
       operationId: deleteLabel
@@ -2453,6 +2513,40 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/checklist/order:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Reorder checklist items
+      operationId: reorderChecklistItems
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderChecklistInput"
+      responses:
+        "200":
+          description: Checklist items reordered successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecklistItemsResponse"
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /tasks/{taskId}/checklist/{itemId}:
     parameters:
@@ -3538,6 +3632,98 @@ components:
           format: date-time
           example: '2026-11-28T12:00:00Z'
 
+    TaskResponse:
+      type: object
+      required:
+        - id
+        - projectId
+        - columnId
+        - number
+        - reference
+        - title
+        - description
+        - priority
+        - position
+        - archivedAt
+        - completedAt
+        - completedById
+        - creatorId
+        - assigneeIds
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: cmhtask123
+        projectId:
+          type: string
+          example: cmhproject123
+        columnId:
+          type: string
+          example: cmhcolumn123
+        number:
+          type: integer
+          example: 18
+        reference:
+          type: string
+          example: WEB-18
+        title:
+          type: string
+          example: Implement login page
+        description:
+          type: string
+          nullable: true
+          example: Create the login interface
+        priority:
+          type: string
+          enum:
+            - LOW
+            - MEDIUM
+            - HIGH
+            - URGENT
+          example: HIGH
+        position:
+          type: string
+          example: a1V
+        archivedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        completedById:
+          type: string
+          nullable: true
+          example: null
+        creatorId:
+          type: string
+          nullable: true
+          example: cmhuser123
+        assigneeIds:
+          type: array
+          items:
+            type: string
+          example:
+            - cmhuser123
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-11-27T10:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-11-27T10:00:00Z"
+
+    TaskResponseWrapper:
+      type: object
+      properties: 
+        data:
+          $ref: "#/components/schemas/TaskResponse"
+
     Workspace:
       type: object
       required: [id, name, slug, ownerId, updatedAt, createdAt]
@@ -3959,6 +4145,30 @@ components:
           type: boolean
           example: true
 
+    ReorderChecklistInput:
+      type: object
+      required:
+        - itemIds
+      properties:
+        itemIds:
+          type: array
+          description: All checklist item IDs in the desired order
+          items:
+            type: string
+          example:
+            - item-id-1
+            - item-id-2
+
+    ChecklistItemsResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+
     Comment:
       type: object
       required: [id, taskId, authorId, body, createdAt, editedAt]
@@ -4158,6 +4368,9 @@ components:
         total:
           type: integer
           example: 150
+        totalPages:
+          type: integer
+          example: 8 
 
     ErrorResponse:
       type: object

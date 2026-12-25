@@ -65,6 +65,4 @@ router.delete(
   deleteChecklistItem,
 );
 
-
-
 export default router;

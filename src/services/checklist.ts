@@ -94,6 +94,7 @@ export const reorderChecklistItems = async (
   itemIds: string[],
 ) => {
   return prisma.$transaction(async (tx) => {
+    await ensureTaskNotArchived(taskId, tx);
     const existingItems = await tx.checklistItem.findMany({
       where: { taskId },
       select: { id: true },

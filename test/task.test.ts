@@ -127,13 +127,17 @@ async function makeProjectMember(
   });
 }
 
-async function createTask(title = "Test task", id = projectId) {
+async function createTask(
+  title = "Test task",
+  id = projectId,
+  columnName = "To do",
+) {
   const response = await request(app)
     .post(`/api/v1/projects/${id}/tasks`)
     .set(auth(ids.member))
     .send({
       title,
-      columnId: await getColumnId("To do", id),
+      columnId: await getColumnId(columnName, id),
       description: "Task test description",
       priority: "MEDIUM",
     });
@@ -143,8 +147,12 @@ async function createTask(title = "Test task", id = projectId) {
   return response.body.data;
 }
 
-async function getTasks(id = projectId) {
-  return request(app).get(`/api/v1/projects/${id}/tasks`).set(auth(ids.member));
+async function getTasks(query = "", id = projectId) {
+  const queryString = query ? `?${query}` : "";
+
+  return request(app)
+    .get(`/api/v1/projects/${id}/tasks${queryString}`)
+    .set(auth(ids.member));
 }
 
 before(async () => {
@@ -222,7 +230,6 @@ after(async () => {
     await prisma.$disconnect();
   }
 });
-
 describe("task authentication and access", () => {
   it("rejects a request without a token", async () => {
     const response = await request(app).get(
@@ -248,7 +255,6 @@ describe("task authentication and access", () => {
     assert.equal(response.status, 403);
   });
 });
-
 describe("creating tasks", () => {
   it("allows a project member to create a task", async () => {
     const response = await request(app)
@@ -305,7 +311,7 @@ describe("creating tasks", () => {
         columnId: otherColumnId,
       });
 
-    assert.equal(response.status, 400);
+    assert.equal(response.status, 404);
   });
 
   it("does not allow a project viewer to create a task", async () => {
@@ -333,8 +339,27 @@ describe("creating tasks", () => {
 
     assert.equal(response.status, 403);
   });
-});
+  it("marks a task as completed when created in a done column", async () => {
+    const response = await request(app)
+      .post(`/api/v1/projects/${projectId}/tasks`)
+      .set(auth(ids.member))
+      .send({
+        columnId: columns.done,
+        title: "Already completed task",
+      });
 
+    assert.equal(response.status, 201, JSON.stringify(response.body));
+    assert.ok(response.body.data.completedAt);
+    assert.equal(response.body.data.completedById, ids.member);
+  });
+
+  it("does not mark a task as completed when created in a non-done column", async () => {
+    const task = await createTask("Not completed task");
+
+    assert.equal(task.completedAt, null);
+    assert.equal(task.completedById, null);
+  });
+});
 describe("listing tasks", () => {
   it("returns tasks belonging to the requested project", async () => {
     await createTask("First list task");
@@ -424,6 +449,204 @@ describe("listing tasks", () => {
       ),
     );
   });
+
+  it("filters tasks by columnId", async () => {
+    const marker = `column-filter-${randomUUID()}`;
+    const inProgressTask = await createTask(
+      `${marker}-in-progress`,
+      projectId,
+      "In progress",
+    );
+    await createTask(`${marker}-todo`);
+
+    const response = await getTasks(
+      `columnId=${encodeURIComponent(columns.inProgress)}&search=${encodeURIComponent(marker)}&pageSize=100`,
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.ok(response.body.data.some((task: { id: string }) => task.id === inProgressTask.id));
+    assert.ok(
+      response.body.data.every(
+        (task: { columnId: string }) => task.columnId === columns.inProgress,
+      ),
+    );
+  });
+
+  it("filters tasks by assigneeId", async () => {
+    const marker = `assignee-filter-${randomUUID()}`;
+    const task = await createTask(`${marker}-assigned`);
+    await createTask(`${marker}-unassigned`);
+    await makeProjectMember(ids.memberB);
+
+    const assignResponse = await request(app)
+      .post(`/api/v1/tasks/${task.id}/assignees/${ids.memberB}`)
+      .set(auth(ids.member));
+
+    assert.equal(assignResponse.status, 200, JSON.stringify(assignResponse.body));
+
+    const response = await getTasks(
+      `assigneeId=${encodeURIComponent(ids.memberB)}&search=${encodeURIComponent(marker)}&pageSize=100`,
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.ok(response.body.data.some((item: { id: string }) => item.id === task.id));
+    assert.ok(
+      response.body.data.every((item: { assignees: { id: string }[] }) =>
+        item.assignees?.some((assignee) => assignee.id === ids.memberB),
+      ),
+    );
+  });
+
+  it("filters tasks by priority", async () => {
+    const marker = `priority-filter-${randomUUID()}`;
+    const highTask = await createTask(`${marker}-high`);
+    await createTask(`${marker}-medium`);
+
+    const updateResponse = await request(app)
+      .patch(`/api/v1/tasks/${highTask.id}`)
+      .set(auth(ids.member))
+      .send({ priority: "HIGH" });
+
+    assert.equal(updateResponse.status, 200, JSON.stringify(updateResponse.body));
+
+    const response = await getTasks(
+      `priority=HIGH&search=${encodeURIComponent(marker)}&pageSize=100`,
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.ok(response.body.data.some((item: { id: string }) => item.id === highTask.id));
+    assert.ok(
+      response.body.data.every((item: { priority: string }) => item.priority === "HIGH"),
+    );
+  });
+
+  it("searches task titles and descriptions", async () => {
+    const marker = `task-search-${randomUUID()}`;
+    const titleMatch = await createTask(`${marker}-title`);
+    const descriptionMatch = await createTask("Description-only search task");
+
+    const updateResponse = await request(app)
+      .patch(`/api/v1/tasks/${descriptionMatch.id}`)
+      .set(auth(ids.member))
+      .send({ description: `Description contains ${marker}` });
+
+    assert.equal(updateResponse.status, 200, JSON.stringify(updateResponse.body));
+
+    await createTask("A task that should not match this search");
+
+    const response = await getTasks(
+      `search=${encodeURIComponent(marker)}&pageSize=100`,
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+
+    const returnedIds = response.body.data.map((item: { id: string }) => item.id);
+    assert.ok(returnedIds.includes(titleMatch.id));
+    assert.ok(returnedIds.includes(descriptionMatch.id));
+    assert.equal(
+      response.body.data.some((item: { title: string }) => item.title === "A task that should not match this search"),
+      false,
+    );
+  });
+
+  it("sorts tasks by title in ascending order", async () => {
+    const marker = `title-sort-${randomUUID()}`;
+    await createTask(`${marker}-Charlie`);
+    await createTask(`${marker}-Alpha`);
+    await createTask(`${marker}-Bravo`);
+
+    const response = await getTasks(
+      `search=${encodeURIComponent(marker)}&sortBy=title&sortOrder=asc&pageSize=100`,
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+
+    const titles = response.body.data.map((task: { title: string }) => task.title);
+    assert.deepEqual(titles, [...titles].sort((a: string, b: string) => a.localeCompare(b)));
+  });
+
+  it("sorts tasks by title in descending order", async () => {
+    const marker = `title-sort-desc-${randomUUID()}`;
+    await createTask(`${marker}-Alpha`);
+    await createTask(`${marker}-Charlie`);
+    await createTask(`${marker}-Bravo`);
+
+    const response = await getTasks(
+      `search=${encodeURIComponent(marker)}&sortBy=title&sortOrder=desc&pageSize=100`,
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+
+    const titles = response.body.data.map((task: { title: string }) => task.title);
+    assert.deepEqual(
+      titles,
+      [...titles].sort((a: string, b: string) => b.localeCompare(a)),
+    );
+  });
+
+  it("uses position ascending when sorting parameters are omitted", async () => {
+    const marker = `default-sort-${randomUUID()}`;
+    await createTask(`${marker}-first`);
+    await createTask(`${marker}-second`);
+    await createTask(`${marker}-third`);
+
+    const response = await getTasks(
+      `search=${encodeURIComponent(marker)}&pageSize=100`,
+    );
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+
+    const positions = response.body.data.map((task: { position: string }) => task.position);
+    assert.deepEqual(positions, [...positions].sort());
+  });
+
+  it("returns pagination metadata", async () => {
+    const response = await getTasks("page=1&pageSize=2");
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.meta.page, 1);
+    assert.equal(response.body.meta.pageSize, 2);
+    assert.equal(typeof response.body.meta.total, "number");
+    assert.equal(typeof response.body.meta.totalPages, "number");
+    assert.equal(response.body.data.length <= 2, true);
+  });
+
+  it("accepts every documented sort field", async () => {
+    const marker = `supported-sort-${randomUUID()}`;
+    await createTask(`${marker}-one`);
+    await createTask(`${marker}-two`);
+
+    const sortFields = [
+      "createdAt",
+      "updatedAt",
+      "dueDate",
+      "title",
+      "priority",
+      "position",
+    ];
+
+    for (const sortBy of sortFields) {
+      const response = await getTasks(
+        `search=${encodeURIComponent(marker)}&sortBy=${sortBy}&sortOrder=asc&pageSize=100`,
+      );
+
+      assert.equal(
+        response.status,
+        200,
+        `sortBy=${sortBy}: ${JSON.stringify(response.body)}`,
+      );
+      assert.ok(Array.isArray(response.body.data));
+    }
+  });
+
+  it("rejects invalid sorting query values", async () => {
+    const invalidSortBy = await getTasks("sortBy=unknown");
+    assert.equal(invalidSortBy.status, 400, JSON.stringify(invalidSortBy.body));
+
+    const invalidSortOrder = await getTasks("sortOrder=random");
+    assert.equal(invalidSortOrder.status, 400, JSON.stringify(invalidSortOrder.body));
+  });
+
 });
 
 describe("getting a task by ID", () => {
@@ -729,11 +952,8 @@ describe("archiving and restoring tasks", () => {
     await makeViewer();
 
     const response = await request(app)
-      .patch(`/api/v1/tasks/${task.id}`)
-      .set(auth(ids.viewer))
-      .send({
-        archived: true,
-      });
+      .post(`/api/v1/tasks/${task.id}/archive`)
+      .set(auth(ids.viewer));
 
     assert.equal(response.status, 403);
   });
@@ -742,11 +962,8 @@ describe("archiving and restoring tasks", () => {
     const task = await createTask("Outsider archive task");
 
     const response = await request(app)
-      .patch(`/api/v1/tasks/${task.id}`)
-      .set(auth(ids.outsider))
-      .send({
-        archived: true,
-      });
+      .post(`/api/v1/tasks/${task.id}/archive`)
+      .set(auth(ids.outsider));
 
     assert.equal(response.status, 403);
   });
@@ -799,7 +1016,6 @@ describe("archiving and restoring tasks", () => {
     assert.equal(archivedTask, undefined);
   });
 });
-
 describe("assigning task members", () => {
   it("allows assigning a project member to a task", async () => {
     const task = await createTask("Task assignment");
@@ -890,6 +1106,54 @@ describe("assigning task members", () => {
 
     assert.equal(secondResponse.status, 409);
   });
+  it("creates a notification for the newly assigned user", async () => {
+  const task = await createTask();
+
+  await prisma.user.update({
+    where: { id: ids.member },
+    data: {
+      emailNotifications: true,
+    },
+  });
+
+  const response = await request(app)
+    .post(`/api/v1/tasks/${task.id}/assignees/${ids.member}`)
+    .set(auth(ids.owner));
+
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+
+  // 1. Verify task assignment.
+  const assignment = await prisma.taskAssignee.findUnique({
+    where: {
+      taskId_userId: {
+        taskId: task.id,
+        userId: ids.member,
+      },
+    },
+  });
+
+  assert.ok(assignment, "Task assignment was not created");
+
+  // 2. Verify notification.
+  const notification = await prisma.notification.findFirst({
+    where: {
+      taskId: task.id,
+      recipientId: ids.member,
+      actorId: ids.owner,
+      type: "TASK_ASSIGNED",
+    },
+  });
+
+  assert.ok(
+    notification,
+    "TASK_ASSIGNED notification was not created",
+  );
+
+  assert.equal(notification.recipientId, ids.member);
+  assert.equal(notification.actorId, ids.owner);
+  assert.equal(notification.type, "TASK_ASSIGNED");
+  assert.equal(notification.taskId, task.id);
+});
 });
 
 describe("unassigning task members", () => {

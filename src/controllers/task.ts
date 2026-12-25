@@ -33,14 +33,14 @@ export const getAllTasks: RequestHandler<ProjectTasksParams> = async (
   try {
     const { projectId } = req.params;
     const query = res.locals.validated as ListTasksQuery;
-    const { data, pagination } = await taskServices.getAllTasks(
+    const { data, meta } = await taskServices.getAllTasks(
       projectId,
       query,
     );
 
     res.status(200).json({
       data,
-      meta: { page: query.page, pageSize: query.pageSize, pagination },
+      meta,
     });
   } catch (error) {
     next(error);

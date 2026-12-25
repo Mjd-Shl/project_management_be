@@ -8,6 +8,9 @@ import {
   UpdateTaskInput,
 } from "../validators/task";
 import { notifyTaskAssignments } from "./taskNotifications";
+import { sendNotificationEmails } from "./notification";
+import { ensureTaskNotArchived } from "../utils/ensureTaskNotArchived";
+import { Prisma } from "../generated/prisma/client";
 
 const taskInclude = {
   project: {
@@ -113,17 +116,57 @@ export const getAllTasks = async (
 ) => {
   const page = query.page ?? 1;
   const pageSize = query.pageSize ?? 20;
+  const sortBy = query.sortBy ?? "position";
+  const sortOrder = query.sortOrder ?? "asc";
 
-  const where = {
+  const where: Prisma.TaskWhereInput = {
     projectId,
-    archivedAt: query.archived ? { not: null } : null,
+    archivedAt: query.archived === true ? { not: null } : null,
+
+    ...(query.columnId && {
+      columnId: query.columnId,
+    }),
+
+    ...(query.assigneeId && {
+      assignees: {
+        some: {
+          userId: query.assigneeId,
+        },
+      },
+    }),
+
+    ...(query.priority && {
+      priority: query.priority,
+    }),
+
+    ...(query.search && {
+      OR: [
+        {
+          title: {
+            contains: query.search,
+            mode: "insensitive",
+          },
+        },
+        {
+          description: {
+            contains: query.search,
+            mode: "insensitive",
+          },
+        },
+      ],
+    }),
   };
+
+  const orderBy: Prisma.TaskOrderByWithRelationInput[] = [
+    { columnId: "asc" },
+    { [sortBy]: sortOrder },
+  ];
 
   const [tasks, total] = await prisma.$transaction([
     prisma.task.findMany({
       where,
       include: taskInclude,
-      orderBy: [{ columnId: "asc" }, { position: "asc" }],
+      orderBy,
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -132,7 +175,7 @@ export const getAllTasks = async (
 
   return {
     data: tasks.map((task) => presentTask(task)),
-    pagination: {
+    meta: {
       page,
       pageSize,
       total,
@@ -215,6 +258,7 @@ export const createTask = async (
       },
       select: {
         id: true,
+        isDone: true,
       },
     });
 
@@ -275,6 +319,8 @@ export const createTask = async (
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
         position,
         creatorId: userId,
+        completedAt: column.isDone ? new Date() : null,
+        completedById: column.isDone ? userId : null,
       },
       include: taskInclude,
     });
@@ -409,25 +455,7 @@ export const assignTask = async (
   actorId: string,
 ) => {
   // 1. Check whether the task exists
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: {
-      id: true,
-      projectId: true,
-      archivedAt: true,
-    },
-  });
-
-  if (!task) {
-    throw notFound("TASK_NOT_FOUND", "Task not found");
-  }
-
-  if (task.archivedAt !== null) {
-    throw conflict(
-      "TASK_ARCHIVED",
-      "Archived task cannot be modified",
-    );
-  }
+  const task = await ensureTaskNotArchived(taskId);
 
   // 2. Check whether the user belongs to the task's project
   const projectMember = await prisma.projectMember.findFirst({
@@ -463,8 +491,9 @@ export const assignTask = async (
   }
 
   // 4. Create the assignment 
+  let notificationIds: (string | null)[];
   try {
-    await prisma.$transaction(async (tx) => {
+    notificationIds = await prisma.$transaction(async (tx) => {
       await tx.taskAssignee.create({
         data: {
           taskId,
@@ -472,11 +501,11 @@ export const assignTask = async (
         },
       });
 
-      await notifyTaskAssignments(
+      return notifyTaskAssignments(
         tx,
         taskId,
-        userId,
-        [actorId],
+        actorId,
+        [userId],
       );
     });
   } catch (error) {
@@ -484,8 +513,10 @@ export const assignTask = async (
       throw conflict("ALREADY_ASSIGNED", "User is already assigned to this task");
     throw error;
   }
-
-  // 5. Return the updated task
+  // 5. Send emails only after the transaction commits.
+  await sendNotificationEmails(notificationIds);
+  
+  // 6. Return the updated task
   const updatedTask = await prisma.task.findUniqueOrThrow({
     where: { id: taskId },
     include: taskInclude,
