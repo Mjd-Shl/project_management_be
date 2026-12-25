@@ -2,7 +2,7 @@ import { RequestHandler } from "express";
 import * as projectServices from "../services/project";
 import {
   CreateProjectInput,
-  listProjectsQuerySchema,
+  ListProjectsQuery,
   UpdateProjectInput,
 } from "../validators/project";
 import { projectAccessOf, userIdOf, workspaceRoleOf } from "../utils/locals";
@@ -22,7 +22,7 @@ export const getAllProjects: RequestHandler<WorkspaceParams> = async (
 ) => {
   try {
     const { workspaceId } = req.params;
-    const query = listProjectsQuerySchema.parse(req.query);
+    const query = res.locals.validated as ListProjectsQuery;
 
     const { items, total } = await projectServices.getAllProjects(
       workspaceId,
@@ -69,7 +69,7 @@ export const createProject: RequestHandler<WorkspaceParams> = async (
       workspaceId,
       userIdOf(res),
       workspaceRoleOf(res),
-      req.body as CreateProjectInput,
+      res.locals.validated as CreateProjectInput,
     );
     res.status(201).json({
       data: project,
@@ -88,7 +88,7 @@ export const updateProject: RequestHandler<ProjectParams> = async (
     const { projectId } = req.params;
     const updatedProject = await projectServices.updateProject(
       projectId,
-      req.body as UpdateProjectInput,
+      res.locals.validated as UpdateProjectInput,
       projectAccessOf(res),
     );
     res.status(200).json({

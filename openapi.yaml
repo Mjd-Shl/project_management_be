@@ -1029,6 +1029,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  
   /workspaces/{workspaceId}/labels:
     parameters:
       - name: workspaceId
@@ -1037,7 +1038,6 @@ paths:
         schema:
           type: string
         example: cmhworkspace123
-
     get:
       summary: List workspace labels
       operationId: listWorkspaceLabels
@@ -1075,7 +1075,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     post:
       summary: Create a workspace label
       operationId: createWorkspaceLabel
@@ -1115,6 +1114,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  
   /workspaces/{workspaceId}/projects:
     parameters:
       - name: workspaceId
@@ -1172,7 +1172,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     post:
       summary: Create a project
       operationId: createProject
@@ -1260,7 +1259,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     patch:
       summary: Update a project
       operationId: updateProject
@@ -1305,7 +1303,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     delete:
       summary: Delete a project
       operationId: deleteProject
@@ -1342,7 +1339,6 @@ paths:
         required: true
         schema:
           type: string
-
     post:
       summary: Archive a project
       operationId: archiveProject
@@ -1377,6 +1373,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  
   /projects/{projectId}/restore:
     parameters:
       - name: projectId
@@ -1385,7 +1382,6 @@ paths:
         schema:
           type: string
         example: cmhproject123
-
     post:
       summary: Restore an archived project
       operationId: restoreProject
@@ -1505,7 +1501,7 @@ paths:
         in: path
         required: true
         schema:
-          type: string
+          type: string 
     patch:
       summary: Update a project member's role
       description: Changes the role of an existing project member.
@@ -1613,7 +1609,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     post:
       summary: Create a project column
       operationId: createProjectColumn
@@ -1769,7 +1764,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     delete:
       summary: Delete a project column
       operationId: deleteProjectColumn
@@ -1895,7 +1889,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     post:
       summary: Create a task
       operationId: createTask
@@ -1957,7 +1950,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
-  /projects/{projectId}/tasks/reference/{reference}:
+  /projects/{projectId}/tasks/{ref}:
     parameters:
       - name: projectId
         in: path
@@ -1965,13 +1958,12 @@ paths:
         schema:
           type: string
         example: cmhproject123
-      - name: reference
+      - name: ref
         in: path
         required: true
         schema:
           type: string
         example: WEB-18
-
     get:
       summary: Get a task by its reference
       operationId: getTaskByReference
@@ -2014,6 +2006,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  
   /tasks/{taskId}:
     parameters:
       - name: taskId
@@ -2064,7 +2057,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     patch:
       summary: Update a task
       operationId: updateTask
@@ -2119,7 +2111,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     delete:
       summary: Delete a task
       operationId: deleteTask
@@ -2147,6 +2138,176 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /tasks/{taskId}/archive:
+    parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+    post:
+      summary: Archive a task
+      operationId: archiveTask
+      responses:
+        "200":
+          description: Task archived successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+                example:
+                  data:
+                    id: cmhtask123
+                    reference: WEB-18
+                    archivedAt: "2026-11-27"   
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /tasks/{taskId}/restore:
+    parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+    post:
+      summary: Restore an archived task
+      operationId: restoreTask
+      responses:
+        "200":
+          description: Task restored successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+              example:
+                data:
+                  id: cmhtask123
+                  reference: WEB-18
+                  archivedAt: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  
+  /tasks/{taskId}/assignees/{userId}:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+            type: string
+      - name: userId
+        in: path
+        required: true
+        description: ID of the user to assign
+        schema:
+          type: string
+    post:
+      summary: Assign a user to a task
+      operationId: assignTask
+      responses:
+        "200":
+          description: User assigned successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  number: 18
+                  reference: WEB-18
+                  title: Implement login page
+                  description: Create the login interface
+                  priority: HIGH
+                  position: a1V
+                  archivedAt: null
+                  completedAt: null
+                  completedById: null
+                  creatorId: cmhuser123
+                  assigneeIds: 
+                    - cmhuser123
+                    - cmhuser456
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      summary: Remove an assignee from a task
+      operationId: removeTaskAssignee
+      responses:
+        "200":
+          description: Remove an assignee from a task
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TaskResponseWrapper'
+              example:
+                data:
+                  id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  number: 18
+                  reference: WEB-18
+                  title: Implement login page
+                  description: Create the login interface
+                  priority: HIGH
+                  position: a1V
+                  archivedAt: null
+                  completedAt: null
+                  completedById: null
+                  creatorId: cmhuser123
+                  assigneeIds: 
+                    - cmhuser123
+                  createdAt: '2026-11-27T10:00:00Z'
+                  updatedAt: '2026-11-27T10:00:00Z'                 
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'  
+  
   /tasks/{taskId}/move:
     parameters:
       - name: taskId
@@ -2208,35 +2369,45 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /tasks/{taskId}/labels:
+  /labels/{labelId}:
     parameters:
-      - name: taskId
+      - name: labelId
         in: path
         required: true
         schema:
           type: string
-    put:
-      summary: Replace a task's labels
-      operationId: updateTaskLabels
+    patch:
+      summary: Update a label
+      operationId: updateLabel
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [labelIds]
-              properties:
-                labelIds:
-                  type: array
-                  items:
-                    type: string
-            example:
-              labelIds:
-                - cmhlabel123
-                - cmhlabel456
+              $ref: "#/components/schemas/UpdateLabelRequest"
       responses:
-        '200':
-          description: Task labels updated successfully
+        "200":
+          description: Label updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelResponse"
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+    delete:
+      summary: Delete a label
+      operationId: deleteLabel
+      responses:
+        "200":
+          description: Label deleted successfully
           content:
             application/json:
               schema:
@@ -2244,26 +2415,18 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Label'
+                    type: object
+                    properties:
+                      message:
+                        type: string
               example:
                 data:
-                  - id: cmhlabel123
-                    name: Bug
-                    color: '#FF0000'
-                    workspaceId: cmhworkspace123
-                  - id: cmhlabel456
-                    name: Frontend
-                    color: '#0000FF'
-                    workspaceId: cmhworkspace123
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
+                  message: Label deleted successfully
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
 
   /tasks/{taskId}/checklist:
@@ -2311,7 +2474,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     post:
       summary: Add a checklist item
       operationId: createChecklistItem
@@ -2351,6 +2513,40 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/checklist/order:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Reorder checklist items
+      operationId: reorderChecklistItems
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderChecklistInput"
+      responses:
+        "200":
+          description: Checklist items reordered successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecklistItemsResponse"
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /tasks/{taskId}/checklist/{itemId}:
     parameters:
@@ -2404,7 +2600,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-
     delete:
       summary: Delete a checklist item
       operationId: deleteChecklistItem
@@ -2425,6 +2620,64 @@ paths:
               example:
                 data:
                   message: Checklist item deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks/{taskId}/labels/{labelId}:
+    parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: labelId
+          in: path
+          required: true
+          schema:
+            type: string    
+    post:
+      summary: Attach a label to a task
+      operationId: attachLabelToTask
+      responses:
+        "201":
+          description: Label attached successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskLabelResponse"
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+    delete:
+      summary: Remove a label from a task
+      description: Removes an attached label from a task.
+      operationId: removeLabelFromTask
+      responses:
+        '200':
+          description: Label removed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+              example:
+                data:
+                  message: Label removed successfully
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3379,6 +3632,98 @@ components:
           format: date-time
           example: '2026-11-28T12:00:00Z'
 
+    TaskResponse:
+      type: object
+      required:
+        - id
+        - projectId
+        - columnId
+        - number
+        - reference
+        - title
+        - description
+        - priority
+        - position
+        - archivedAt
+        - completedAt
+        - completedById
+        - creatorId
+        - assigneeIds
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          example: cmhtask123
+        projectId:
+          type: string
+          example: cmhproject123
+        columnId:
+          type: string
+          example: cmhcolumn123
+        number:
+          type: integer
+          example: 18
+        reference:
+          type: string
+          example: WEB-18
+        title:
+          type: string
+          example: Implement login page
+        description:
+          type: string
+          nullable: true
+          example: Create the login interface
+        priority:
+          type: string
+          enum:
+            - LOW
+            - MEDIUM
+            - HIGH
+            - URGENT
+          example: HIGH
+        position:
+          type: string
+          example: a1V
+        archivedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        completedById:
+          type: string
+          nullable: true
+          example: null
+        creatorId:
+          type: string
+          nullable: true
+          example: cmhuser123
+        assigneeIds:
+          type: array
+          items:
+            type: string
+          example:
+            - cmhuser123
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-11-27T10:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-11-27T10:00:00Z"
+
+    TaskResponseWrapper:
+      type: object
+      properties: 
+        data:
+          $ref: "#/components/schemas/TaskResponse"
+
     Workspace:
       type: object
       required: [id, name, slug, ownerId, updatedAt, createdAt]
@@ -3708,7 +4053,48 @@ components:
           type: string
           pattern: '^#[0-9A-Fa-f]{6}$'
           example: '#FF0000'
+    
+    UpdateLabelRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
 
+    LabelResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        workspaceId:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [ id, workspaceId, name, color, createdAt, updatedAt]
+
+    TaskLabelResponse:
+      type: object
+      required: [taskId, labelId, label]        
+      properties:
+        taskId:
+          type: string
+        labelId:
+          type: string
+        label:
+          $ref: "#/components/schemas/Label"
+      
     ChecklistItem:
       type: object
       required: [id, taskId, content, isChecked, position, createdAt, updatedAt]
@@ -3758,6 +4144,30 @@ components:
         isChecked:
           type: boolean
           example: true
+
+    ReorderChecklistInput:
+      type: object
+      required:
+        - itemIds
+      properties:
+        itemIds:
+          type: array
+          description: All checklist item IDs in the desired order
+          items:
+            type: string
+          example:
+            - item-id-1
+            - item-id-2
+
+    ChecklistItemsResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
 
     Comment:
       type: object
@@ -3958,6 +4368,9 @@ components:
         total:
           type: integer
           example: 150
+        totalPages:
+          type: integer
+          example: 8 
 
     ErrorResponse:
       type: object

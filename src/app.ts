@@ -10,7 +10,10 @@ import authRouter from "./routes/auth";
 import meRouter from "./routes/me";
 import projectRouter from "./routes/project";
 import columnRouter from "./routes/column";
-import memberRouter from "./routes/member";
+import taskRouter from "./routes/task";
+import labelRouter from "./routes/label";
+import checkListRouter from "./routes/checklist";
+import memberRouter from "./routes/projectMember";
 import invitationRouter from "./routes/invitation";
 import notificationRouter from "./routes/notification";
 import workspaceRouter from "./routes/workspace";
@@ -39,10 +42,12 @@ app.use("/api/v1", meRouter);
 app.use("/api/v1", projectRouter);
 app.use("/api/v1", columnRouter);
 app.use("/api/v1", memberRouter);
+app.use("/api/v1", taskRouter);
+app.use("/api/v1", labelRouter);
+app.use("/api/v1", checkListRouter);
 app.use("/api/v1", invitationRouter);
 app.use("/api/v1", notificationRouter);
 app.use("/api/v1", workspaceRouter);
-
 app.get("/", (_req, res) => {
   res.send("API is running");
 });
