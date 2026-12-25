@@ -15,6 +15,7 @@ import invitationRouter from "./routes/invitation";
 import notificationRouter from "./routes/notification";
 import workspaceRouter from "./routes/workspace";
 import { errorHandler } from "./middleware/errorHandler";
+import commentRouter from "./routes/comment";
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api/v1", memberRouter);
 app.use("/api/v1", invitationRouter);
 app.use("/api/v1", notificationRouter);
 app.use("/api/v1", workspaceRouter);
+app.use("/api/v1", commentRouter);
 
 app.get("/", (_req, res) => {
   res.send("API is running");
