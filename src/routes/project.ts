@@ -2,6 +2,7 @@ import { Router } from "express";
 import { validate } from "../middleware/validate";
 import {
   createProjectSchema,
+  listProjectsQuerySchema,
   projectParamsSchema,
   updateProjectSchema,
   workspaceParamsSchema,
@@ -26,6 +27,7 @@ router.get(
   "/workspaces/:workspaceId/projects",
   authenticate,
   validate(workspaceParamsSchema, "params"),
+  validate(listProjectsQuerySchema, "query"),
   requireWorkspaceRole("VIEWER"),
   getAllProjects,
 );

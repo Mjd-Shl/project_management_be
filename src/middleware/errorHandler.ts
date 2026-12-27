@@ -57,11 +57,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   }
 
   req.log.error({ err }, "Unexpected request error");
-
   res.status(500).json({
     error: {
       code: "INTERNAL_ERROR",
       message: "Internal server error",
     },
   });
+  
 };

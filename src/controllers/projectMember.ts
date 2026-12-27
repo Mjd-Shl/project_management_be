@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
-import * as memberServices from "../services/member";
+import * as memberServices from "../services/projectMember";
 import { projectAccessOf, projectOf, userIdOf } from "../utils/locals";
-import { AddMemberInput } from "../validators/member";
+import { AddMemberInput } from "../validators/projectMember";
 
 type ProjectParams = {
   projectId: string;
@@ -72,7 +72,7 @@ export const updateMemberRole: RequestHandler<ProjectMemberParams> = async (
     const updatedMember = await memberServices.updateMemberRole(
       projectId,
       userId,
-      req.body.role,
+      res.locals.validated.role,
       userIdOf(res),
       projectAccessOf(res),
     );

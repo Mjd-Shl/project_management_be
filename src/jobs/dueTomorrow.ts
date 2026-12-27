@@ -45,6 +45,7 @@ export async function runDueTomorrowNotifications(
         column: {
           isDone: false,
         },
+        archivedAt: null,
       },
       select: {
         id: true,
