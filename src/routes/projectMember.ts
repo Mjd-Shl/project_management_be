@@ -4,7 +4,7 @@ import {
   getMembers,
   removeMember,
   updateMemberRole,
-} from "../controllers/member";
+} from "../controllers/projectMember";
 import { authenticate } from "../middleware/authenticate";
 import { requireProjectAccess } from "../middleware/projectGuard";
 import { validate } from "../middleware/validate";
@@ -12,7 +12,7 @@ import {
   addMemberSchema,
   projectMemberParamsSchema,
   updateMemberRoleSchema,
-} from "../validators/member";
+} from "../validators/projectMember";
 import { projectParamsSchema } from "../validators/project";
 
 const router = Router();
