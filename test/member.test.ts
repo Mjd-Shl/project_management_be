@@ -18,6 +18,7 @@ const ids = {
   viewer: "",
   target: "",
   outsider: "",
+  projectMember: "",
 };
 
 let workspaceId = "";
@@ -101,6 +102,7 @@ before(async () => {
   ids.viewer = await makeUser("viewer");
   ids.target = await makeUser("target");
   ids.outsider = await makeUser("outsider");
+  ids.projectMember = await makeUser("project-member");
 
   const workspace = await prisma.workspace.create({
     data: {
@@ -113,6 +115,7 @@ before(async () => {
           { userId: ids.member, role: "MEMBER" },
           { userId: ids.viewer, role: "MEMBER" },
           { userId: ids.target, role: "MEMBER" },
+          { userId: ids.projectMember, role: "MEMBER" },
         ],
       },
     },
@@ -281,6 +284,27 @@ describe("adding project members", () => {
 });
 
 describe("removing project members", () => {
+  it("prevents a project MEMBER from removing a project ADMIN", async () => {
+    const response = await removeMember(
+      ids.member,
+      ids.projectMember,
+    );
+
+    assert.equal(response.status, 403);
+
+    // Verify the ADMIN is still a project member.
+    const membership = await prisma.projectMember.findUnique({
+      where: {
+        projectId_userId: {
+          projectId,
+          userId: ids.member,
+        },
+      },
+    });
+
+    assert.ok(membership);
+    assert.equal(membership.role, "ADMIN");
+  });
   it("removes an existing project member", async () => {
     const response = await removeMember(ids.target);
 
@@ -318,30 +342,61 @@ describe("removing project members", () => {
 
 describe("updating project member roles", () => {
   it("prevents a project MEMBER from adding someone as ADMIN", async () => {
-    const targetUserId = ids.target;
-
+    // Create a real project MEMBER.
     await prisma.projectMember.create({
       data: {
         projectId,
-        userId: targetUserId,
+        userId: ids.projectMember,
         role: "MEMBER",
       },
     });
 
-    const added = await addMember(targetUserId, "ADMIN", ids.member);
+    // ids.target belongs to the workspace but is not in the project.
+    const response = await addMember(
+      ids.target,
+      "ADMIN",
+      ids.projectMember,
+    );
 
-    assert.equal(added.status, 409);
+    assert.equal(response.status, 403);
 
-    const after = await prisma.projectMember.findUniqueOrThrow({
+    // Verify that the target was not added.
+    const membership = await prisma.projectMember.findUnique({
       where: {
         projectId_userId: {
           projectId,
-          userId: targetUserId,
+          userId: ids.target,
         },
       },
     });
 
-    assert.equal(after.role, "MEMBER");
+    assert.equal(membership, null);
+  });
+
+  it("allows a project ADMIN to change a MEMBER role to VIEWER", async () => {
+    // Add target as a MEMBER first.
+    const added = await addMember(ids.target, "MEMBER");
+
+    assert.equal(added.status, 201, JSON.stringify(added.body));
+    assert.equal(added.body.data.role, "MEMBER");
+
+    // Change MEMBER to VIEWER.
+    const response = await updateMemberRole(ids.target, "VIEWER");
+
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.data.role, "VIEWER");
+
+    // Verify the database.
+    const updatedMember = await prisma.projectMember.findUniqueOrThrow({
+      where: {
+        projectId_userId: {
+          projectId,
+          userId: ids.target,
+        },
+      },
+    });
+
+    assert.equal(updatedMember.role, "VIEWER");
   });
 
   it("returns 404 when updating a user who is not a project member", async () => {

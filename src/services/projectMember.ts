@@ -5,8 +5,9 @@ import {
   notFound,
   prismaCode,
 } from "../errors/httpError";
+import { Prisma } from "../generated/prisma/client";
 import type { ProjectSummary } from "../utils/locals";
-import { Access } from "../utils/projectAccess";
+import { Access, seesAllProjects } from "../utils/projectAccess";
 import type { AddMemberInput } from "../validators/projectMember";
 import { prisma } from "./database";
 
@@ -24,6 +25,30 @@ const roleRank: Record<ProjectMemberRole, number> = {
   ADMIN: 3,
 };
 
+async function lockProject(tx: Prisma.TransactionClient, projectId: string) {
+  await tx.$queryRaw`
+    SELECT "id" 
+    FROM "project"
+    WHERE "id" = ${projectId}
+    FOR UPDATE
+  `;
+
+  const project = await tx.project.findUnique({
+    where: { id: projectId },
+    select: {
+      id: true,
+      workspaceId: true,
+      name: true,
+      key: true,
+    },
+  });
+  if (!project) {
+    throw notFound("PROJECT_NOT_FOUND", "Project not found");
+  }
+
+  return project;
+}
+
 export const listMembers = async (projectId: string) => {
   return prisma.projectMember.findMany({
     where: { projectId },
@@ -35,15 +60,20 @@ export const listMembers = async (projectId: string) => {
 export const addMember = async (
   project: ProjectSummary,
   data: AddMemberInput,
-  actorRole: ProjectMemberRole | null,
+  access: Access,
 ) => {
-  const requestedRole = data.role ?? "MEMBER";
-  if (!actorRole) {
-    throw forbidden("You are not a project member");
+  // Only workspace OWNER/ADMIN or project ADMIN can add members.
+  if (!seesAllProjects(access) && access.projectRole !== "ADMIN") {
+    throw forbidden("You do not have permission to manage project members");
   }
-  // Check whether the caller can grant this role
-  if (roleRank[requestedRole] > roleRank[actorRole]) {
-    throw forbidden("You cannot assign a role higher than your own");
+
+  // Prevent granting a role higher than the actor's own role.
+  if (
+    !seesAllProjects(access) &&
+    access.projectRole &&
+    roleRank[data.role] > roleRank[access.projectRole]
+  ) {
+    throw forbidden("You cannot assign a role higher than your own role");
   }
 
   // Only people who are already in the workspace can join one of its projects.
@@ -68,7 +98,7 @@ export const addMember = async (
       data: {
         projectId: project.id,
         userId: data.userId,
-        role: requestedRole,
+        role: data.role ?? "MEMBER",
       },
       select: memberSelect,
     });
@@ -82,50 +112,97 @@ export const addMember = async (
 export const removeMember = async (
   projectId: string,
   targetUserId: string,
-  actorRole: ProjectMemberRole | null,
+  access: Access,
 ): Promise<void> => {
-  const membership = await prisma.projectMember.findUnique({
-    where: {
-      projectId_userId: {
-        projectId,
-        userId: targetUserId,
-      },
-    },
-    select: {
-      id: true,
-      role: true,
-    },
-  });
-  if (!membership)
-    throw notFound("MEMBER_NOT_FOUND", "That user is not in this project");
+  try {
+    await prisma.$transaction(async (tx) => {
+      // 1. Lock the project row.
+      await lockProject(tx, projectId);
 
-  if (!actorRole) throw forbidden("You are not a project member");
+      // 2. Check whether the target is a member.
+      const membership = await tx.projectMember.findUnique({
+        where: {
+          projectId_userId: {
+            projectId,
+            userId: targetUserId,
+          },
+        },
+        select: {
+          id: true,
+          role: true,
+        },
+      });
 
-  // A user cannot remove someone with a higher role
-  if (roleRank[membership.role] > roleRank[actorRole]) {
-    throw forbidden(
-      "You cannot remove a member with a higher role than your own",
-    );
+      if (!membership) {
+        throw notFound("MEMBER_NOT_FOUND", "Project member not found");
+      }
+
+      // 3. Only workspace admins and project admins can remove members.
+      if (!seesAllProjects(access) && access.projectRole !== "ADMIN") {
+        throw forbidden("You do not have permission to manage project members");
+      }
+
+      // 4. A user cannot remove someone with a higher role.
+      if (
+        access.projectRole &&
+        roleRank[membership.role] > roleRank[access.projectRole]
+      ) {
+        throw forbidden(
+          "You cannot remove a member with a higher role than your own",
+        );
+      }
+
+      // 5. Prevent removing the last project ADMIN.
+      if (membership.role === "ADMIN") {
+        const adminCount = await tx.projectMember.count({
+          where: {
+            projectId,
+            role: "ADMIN",
+          },
+        });
+
+        if (adminCount <= 1) {
+          throw conflict(
+            "LAST_ADMIN",
+            "The project must have at least one admin",
+          );
+        }
+      }
+
+      // 6. Remove task assignments.
+      await tx.taskAssignee.deleteMany({
+        where: {
+          userId: targetUserId,
+          task: { projectId },
+        },
+      });
+
+      // 7. Remove project membership.
+      return tx.projectMember.delete({
+        where: { id: membership.id },
+      });
+    });
+  } catch (error) {
+    if (prismaCode(error) === "P2034") {
+      throw conflict(
+        "CONCURRENT_REMOVED",
+        "Another member removed happened at the same time. Please retry.",
+      );
+    }
+
+    throw error;
   }
-
-  await prisma.$transaction([
-    // someone who leaves the project should not stay assigned to its tasks
-    prisma.taskAssignee.deleteMany({
-      where: { userId: targetUserId, task: { projectId } },
-    }),
-    prisma.projectMember.delete({ where: { id: membership.id } }),
-  ]);
 };
 
 export const updateMemberRole = async (
   projectId: string,
   targetUserId: string,
   newRole: ProjectMemberRole,
-  actorUserId: string,
   access: Access,
 ) => {
   try {
     return await prisma.$transaction(async (tx) => {
+      await lockProject(tx, projectId);
       // 1. Check whether the target is a member of this project.
       const member = await tx.projectMember.findUnique({
         where: {
@@ -143,20 +220,16 @@ export const updateMemberRole = async (
         throw notFound("MEMBER_NOT_FOUND", "Project member not found");
       }
 
-      // 2. Determine whether the actor is a workspace admin.
-      const isWorkspaceAdmin =
-        access.workspaceRole === "OWNER" || access.workspaceRole === "ADMIN";
-
-      // 3. Only project ADMINs and workspace admins can change roles.
-      if (!isWorkspaceAdmin && access.projectRole !== "ADMIN") {
+      // 2. Only project ADMINs and workspace admins can change roles.
+      if (!seesAllProjects(access) && access.projectRole !== "ADMIN") {
         throw forbidden(
           "You do not have permission to manage project member roles",
         );
       }
 
-      // 4. Prevent granting a role higher than the actor's own role.
+      // 3. Prevent granting a role higher than the actor's own role.
       if (
-        !isWorkspaceAdmin &&
+        !seesAllProjects(access) &&
         access.projectRole &&
         roleRank[newRole] > roleRank[access.projectRole]
       ) {
@@ -179,7 +252,7 @@ export const updateMemberRole = async (
           );
         }
       }
-      // 6. Update the member's role.
+      // 4. Update the member's role.
       return tx.projectMember.update({
         where: {
           projectId_userId: {
@@ -190,6 +263,7 @@ export const updateMemberRole = async (
         data: {
           role: newRole,
         },
+        select: memberSelect,
       });
     });
   } catch (error) {
