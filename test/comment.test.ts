@@ -249,6 +249,21 @@ describe("comments", () => {
     assert.equal(mentions[0]?.mentionedUserId, ids.member);
   });
 
+  it("supports display names containing square brackets in mentions", async () => {
+    const body = `Hello @[Member [QA]](${ids.member})`;
+
+    const created = await createComment(ids.viewer, body);
+
+    assert.equal(created.status, 201);
+
+    const mentions = await prisma.mention.findMany({
+      where: { commentId: created.body.data.id },
+    });
+
+    assert.equal(mentions.length, 1);
+    assert.equal(mentions[0]?.mentionedUserId, ids.member);
+  });
+
   it("creates a notification for a valid mention", async () => {
     const created = await createComment(
       ids.member,
@@ -327,6 +342,61 @@ describe("comments", () => {
     assert.equal(notifications.length, 2);
   });
 
+  it("does not allow creating, editing, or deleting comments on an archived task", async () => {
+    const commentToEdit = await createComment(
+      ids.member,
+      "Comment that cannot be edited",
+    );
+
+    const commentToDelete = await createComment(
+      ids.member,
+      "Comment that cannot be deleted",
+    );
+
+    assert.equal(commentToEdit.status, 201);
+    assert.equal(commentToDelete.status, 201);
+
+    // Archive the task directly.
+    await prisma.task.update({
+      where: { id: taskId },
+      data: { archivedAt: new Date() },
+    });
+
+    try {
+      // Try to create a comment.
+      const createResponse = await createComment(
+        ids.member,
+        "Trying to comment on an archived task",
+      );
+
+      assert.equal(createResponse.status, 409);
+      assert.equal(createResponse.body.error.code, "TASK_ARCHIVED");
+
+      // Try to edit an existing comment.
+      const editResponse = await request(app)
+        .patch(`/api/v1/comments/${commentToEdit.body.data.id}`)
+        .set(auth(ids.member))
+        .send({ body: "Trying to edit an archived task comment" });
+
+      assert.equal(editResponse.status, 409);
+      assert.equal(editResponse.body.error.code, "TASK_ARCHIVED");
+
+      // Try to delete an existing comment.
+      const deleteResponse = await request(app)
+        .delete(`/api/v1/comments/${commentToDelete.body.data.id}`)
+        .set(auth(ids.member));
+
+      assert.equal(deleteResponse.status, 409);
+      assert.equal(deleteResponse.body.error.code, "TASK_ARCHIVED");
+    } finally {
+      // Restore the task so other tests are not affected.
+      await prisma.task.update({
+        where: { id: taskId },
+        data: { archivedAt: null },
+      });
+    }
+  });
+
   it("does not allow editing or deleting comments in an archived project", async () => {
     //Create both comments before archiving the project
     const commentToEdit = await createComment(
@@ -348,22 +418,63 @@ describe("comments", () => {
       .set(auth(ids.member));
 
     assert.equal(archived.status, 200);
+    try {
+      //Try to edit an existing comment
+      const editResponse = await request(app)
+        .patch(`/api/v1/comments/${commentToEdit.body.data.id}`)
+        .set(auth(ids.member))
+        .send({ body: "Trying to edit an archived comment" });
 
-    //Try to edit an existing comment
-    const editResponse = await request(app)
-      .patch(`/api/v1/comments/${commentToEdit.body.data.id}`)
-      .set(auth(ids.member))
-      .send({ body: "Trying to edit an archived comment" });
+      assert.equal(editResponse.status, 409);
+      assert.equal(editResponse.body.error.code, "PROJECT_ARCHIVED");
 
-    assert.equal(editResponse.status, 409);
-    assert.equal(editResponse.body.error.code, "PROJECT_ARCHIVED");
+      //Try to delete an existing comment
+      const deleteResponse = await request(app)
+        .delete(`/api/v1/comments/${commentToDelete.body.data.id}`)
+        .set(auth(ids.member));
 
-    //Try to delete an existing comment
-    const deleteResponse = await request(app)
-      .delete(`/api/v1/comments/${commentToDelete.body.data.id}`)
-      .set(auth(ids.member));
+      assert.equal(deleteResponse.status, 409);
+      assert.equal(deleteResponse.body.error.code, "PROJECT_ARCHIVED");
+    } finally {
+      //always restore the project even if an assertion fails
+      await prisma.project.update({
+        where: { id: projectId },
+        data: { archivedAt: null },
+      });
+    }
+  });
 
-    assert.equal(deleteResponse.status, 409);
-    assert.equal(deleteResponse.body.error.code, "PROJECT_ARCHIVED");
+  it("returns 404 when a comment is deleted concurrently", async () => {
+    const created = await createComment(
+      ids.owner,
+      "Comment to delete concurrently",
+    );
+
+    assert.equal(created.status, 201);
+    const originalDelete = prisma.comment.delete;
+
+    Object.defineProperty(prisma.comment, "delete", {
+      configurable: true,
+      writable: true,
+      value: async () => {
+        throw Object.assign(new Error("Record not found"), {
+          code: "P2025",
+        });
+      },
+    });
+    try {
+      const response = await request(app)
+        .delete(`/api/v1/comments/${created.body.data.id}`)
+        .set(auth(ids.owner));
+
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.code, "COMMENT_NOT_FOUND");
+    } finally {
+      Object.defineProperty(prisma.comment, "delete", {
+        configurable: true,
+        writable: true,
+        value: originalDelete,
+      });
+    }
   });
 });

@@ -25,13 +25,18 @@ export async function notifyTaskAssignments(
   const ids: (string | null)[] = [];
 
   for (const assignee of task.assignees) {
-    ids.push(await notify({
-      recipientId: assignee.userId,
-      actorId,
-      type: "TASK_ASSIGNED",
-      projectId: task.projectId,
-      taskId,
-    }, tx));
+    ids.push(
+      await notify(
+        {
+          recipientId: assignee.userId,
+          actorId,
+          type: "TASK_ASSIGNED",
+          projectId: task.projectId,
+          taskId,
+        },
+        tx,
+      ),
+    );
   }
 
   return ids;
@@ -62,14 +67,19 @@ export async function notifyTaskComment(
   if (!comment.authorId) return ids;
 
   for (const assignee of comment.task.assignees) {
-    ids.push(await notify({
-      recipientId: assignee.userId,
-      actorId: comment.authorId,
-      type: "COMMENT_ADDED",
-      projectId: comment.task.projectId,
-      taskId: comment.taskId,
-      commentId,
-    }, tx));
+    ids.push(
+      await notify(
+        {
+          recipientId: assignee.userId,
+          actorId: comment.authorId,
+          type: "COMMENT_ADDED",
+          projectId: comment.task.projectId,
+          taskId: comment.taskId,
+          commentId,
+        },
+        tx,
+      ),
+    );
   }
 
   return ids;
@@ -104,14 +114,20 @@ export async function notifyTaskMentions(
   if (!comment.authorId) return ids;
 
   for (const mention of comment.mentions) {
-    ids.push(await notify({
-      recipientId: mention.mentionedUserId,
-      actorId: comment.authorId,
-      type: "MENTIONED",
-      projectId: comment.task.projectId,
-      taskId: comment.taskId,
-      commentId,
-    }, tx));
+    ids.push(
+      await notify(
+        {
+          recipientId: mention.mentionedUserId,
+          actorId: comment.authorId,
+          type: "MENTIONED",
+          projectId: comment.task.projectId,
+          taskId: comment.taskId,
+          commentId,
+          deduplicationKey: `MENTIONED:${mention.mentionedUserId}:${commentId}`,
+        },
+        tx,
+      ),
+    );
   }
 
   return ids;

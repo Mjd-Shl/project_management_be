@@ -1,12 +1,13 @@
 import { prisma } from "./database";
-import { forbidden, notFound } from "../errors/httpError";
+import { forbidden, notFound, prismaCode } from "../errors/httpError";
 import type { Access } from "../utils/projectAccess";
-import { notifyTaskMentions } from "./taskNotifications";
+import { notifyTaskMentions, notifyTaskComment } from "./taskNotifications";
 import { sendNotificationEmails } from "./notification";
+import { ensureTaskNotArchived } from "../utils/ensureTaskNotArchived";
 
 // Extract mentioned user IDs from the comment body.
 const extractMentionedUserIds = (body: string): string[] => {
-  const mentionRegex = /@\[([^\]]+)\]\(([^)]+)\)/g;
+  const mentionRegex = /@\[(.*?)\]\(([^)]+)\)/g;
   const userIds = new Set<string>();
 
   let match: RegExpExecArray | null;
@@ -51,7 +52,7 @@ export const listComments = async (
   const [comments, total] = await prisma.$transaction([
     prisma.comment.findMany({
       where: { taskId },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       skip,
       take: pageSize,
     }),
@@ -73,6 +74,8 @@ export const createComment = async (
   authorId: string,
   body: string,
 ) => {
+  await ensureTaskNotArchived(taskId);
+
   const mentionedUserIds = extractMentionedUserIds(body);
 
   const validUserIds = await getValidMentionedUserIds(
@@ -102,11 +105,18 @@ export const createComment = async (
       },
     });
 
-    const notificationIds = await notifyTaskMentions(
+    const mentionNotificationIds = await notifyTaskMentions(
       tx,
       comment.id,
       validUserIds,
     );
+
+    const commentNotificationIds = await notifyTaskComment(tx, comment.id);
+
+    const notificationIds = [
+      ...mentionNotificationIds,
+      ...commentNotificationIds,
+    ];
 
     return { comment, notificationIds };
   });
@@ -142,6 +152,8 @@ export const updateComment = async (
   if (existingComment.authorId !== userId) {
     throw forbidden("You are not allowed to edit this comment");
   }
+
+  await ensureTaskNotArchived(existingComment.taskId);
 
   const mentionedUserIds = extractMentionedUserIds(body);
 
@@ -184,7 +196,7 @@ export const updateComment = async (
 
       const notificationIds = await notifyTaskMentions(
         tx,
-        commentId,
+        updatedComment.id,
         newlyMentionedUserIds,
       );
 
@@ -209,6 +221,7 @@ export const deleteComment = async (
     select: {
       id: true,
       authorId: true,
+      taskId: true,
     },
   });
 
@@ -226,9 +239,19 @@ export const deleteComment = async (
     throw forbidden("You are not allowed to delete this comment");
   }
 
-  await prisma.comment.delete({
-    where: { id: commentId },
-  });
+  await ensureTaskNotArchived(comment.taskId);
+
+  try {
+    await prisma.comment.delete({
+      where: { id: commentId },
+    });
+  } catch (error) {
+    if (prismaCode(error) === "P2025") {
+      throw notFound("COMMENT_NOT_FOUND", "Comment not found");
+    }
+
+    throw error;
+  }
 
   return {
     message: "Comment deleted successfully",
