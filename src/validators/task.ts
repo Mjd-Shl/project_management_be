@@ -28,7 +28,8 @@ export const addTaskSchema = z.object({
   columnId: z.string().min(1),
 });
 
-export const updateTaskSchema = z.object({
+export const updateTaskSchema = z
+  .object({
     title: title.optional(),
     description: z.string().trim().max(5000).nullish(),
     priority: z.enum(TaskPriority).optional(),
@@ -50,11 +51,25 @@ export const listTasksQuery = z.object({
   priority: z.nativeEnum(TaskPriority).optional(),
   search: z.string().trim().min(1).optional(),
   sortBy: z
-  .enum(["createdAt", "updatedAt", "dueDate", "title", "priority", "position"])
-  .default("position"),
+    .enum([
+      "createdAt",
+      "updatedAt",
+      "dueDate",
+      "title",
+      "priority",
+      "position",
+    ])
+    .default("position"),
   sortOrder: z.enum(["asc", "desc"]).default("asc"),
+});
+
+export const moveTaskSchema = z.object({
+  columnId: z.string().min(1),
+  beforeId: z.string().min(1).nullish(),
+  afterId: z.string().min(1).nullish(),
 });
 
 export type CreateTaskInput = z.infer<typeof addTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 export type ListTasksQuery = z.infer<typeof listTasksQuery>;
+export type MoveTaskInput = z.infer<typeof moveTaskSchema>;

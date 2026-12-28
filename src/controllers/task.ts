@@ -3,6 +3,7 @@ import * as taskServices from "../services/task";
 import {
   CreateTaskInput,
   ListTasksQuery,
+  MoveTaskInput,
   UpdateTaskInput,
 } from "../validators/task";
 import { userIdOf } from "../utils/locals";
@@ -33,10 +34,7 @@ export const getAllTasks: RequestHandler<ProjectTasksParams> = async (
   try {
     const { projectId } = req.params;
     const query = res.locals.validated as ListTasksQuery;
-    const { data, meta } = await taskServices.getAllTasks(
-      projectId,
-      query,
-    );
+    const { data, meta } = await taskServices.getAllTasks(projectId, query);
 
     res.status(200).json({
       data,
@@ -170,35 +168,52 @@ export const restoreTask: RequestHandler<TaskParams> = async (
 };
 
 export const assignTask: RequestHandler<TaskAssigneeParams> = async (
-  req, 
-  res, 
-  next
+  req,
+  res,
+  next,
 ) => {
-    try {
-      const { taskId, userId } = req.params;
-      const task = await taskServices.assignTask(taskId, userId, userIdOf(res));
+  try {
+    const { taskId, userId } = req.params;
+    const task = await taskServices.assignTask(taskId, userId, userIdOf(res));
 
-      res.status(200).json({ 
-        data: task
-      });
-    } catch (error) {
-      next(error);
-    }
+    res.status(200).json({
+      data: task,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const unassignTask: RequestHandler<TaskAssigneeParams> = async (
-  req, 
-  res, 
-  next
+  req,
+  res,
+  next,
 ) => {
-    try {
-      const { taskId, userId } = req.params;
-      const task = await taskServices.unassignTask(taskId, userId);
+  try {
+    const { taskId, userId } = req.params;
+    const task = await taskServices.unassignTask(taskId, userId);
 
-      res.status(200).json({ 
-        data: task
-      });
-    } catch (error) {
-      next(error);
-    }
+    res.status(200).json({
+      data: task,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const moveTask: RequestHandler<TaskParams> = async (req, res, next) => {
+  try {
+    const { taskId } = req.params;
+    const task = await taskServices.moveTask(
+      taskId,
+      userIdOf(res),
+      res.locals.validated as MoveTaskInput,
+    );
+
+    return res.status(200).json({
+      data: task,
+    });
+  } catch (error) {
+    next(error);
+  }
 };

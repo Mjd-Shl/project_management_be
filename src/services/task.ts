@@ -1,16 +1,50 @@
 import { prisma } from "./database";
-import { generateNKeysBetween } from "fractional-indexing";
-import { badRequest, conflict, notFound, prismaCode } from "../errors/httpError";
+import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
+import {
+  badRequest,
+  conflict,
+  notFound,
+  prismaCode,
+} from "../errors/httpError";
 import { TaskPriority } from "../generated/prisma/enums";
 import {
   CreateTaskInput,
   ListTasksQuery,
+  MoveTaskInput,
   UpdateTaskInput,
 } from "../validators/task";
 import { notifyTaskAssignments } from "./taskNotifications";
 import { sendNotificationEmails } from "./notification";
 import { ensureTaskNotArchived } from "../utils/ensureTaskNotArchived";
 import { Prisma } from "../generated/prisma/client";
+
+async function lockTask(tx: Prisma.TransactionClient, taskId: string) {
+  await tx.$queryRaw`
+    SELECT "id"
+    FROM "task"
+    WHERE "id" = ${taskId}
+    FOR UPDATE
+  `;
+
+  const task = await tx.task.findUnique({
+    where: { id: taskId },
+    select: {
+      id: true,
+      projectId: true,
+      columnId: true,
+      position: true,
+      archivedAt: true,
+      completedAt: true,
+      completedById: true,
+    },
+  });
+
+  if (!task) {
+    throw notFound("TASK_NOT_FOUND", "Task not found");
+  }
+
+  return task;
+}
 
 const taskInclude = {
   project: {
@@ -110,10 +144,7 @@ const presentTask = (task: TaskWithRelations) => {
   };
 };
 
-export const getAllTasks = async (
-  projectId: string,
-  query: ListTasksQuery,
-) => {
+export const getAllTasks = async (projectId: string, query: ListTasksQuery) => {
   const page = query.page ?? 1;
   const pageSize = query.pageSize ?? 20;
   const sortBy = query.sortBy ?? "position";
@@ -484,13 +515,10 @@ export const assignTask = async (
   });
 
   if (existingAssignment) {
-    throw conflict(
-      "ALREADY_ASSIGNED",
-      "User is already assigned to this task",
-    );
+    throw conflict("ALREADY_ASSIGNED", "User is already assigned to this task");
   }
 
-  // 4. Create the assignment 
+  // 4. Create the assignment
   let notificationIds: (string | null)[];
   try {
     notificationIds = await prisma.$transaction(async (tx) => {
@@ -501,21 +529,19 @@ export const assignTask = async (
         },
       });
 
-      return notifyTaskAssignments(
-        tx,
-        taskId,
-        actorId,
-        [userId],
-      );
+      return notifyTaskAssignments(tx, taskId, actorId, [userId]);
     });
   } catch (error) {
     if (prismaCode(error) === "P2002")
-      throw conflict("ALREADY_ASSIGNED", "User is already assigned to this task");
+      throw conflict(
+        "ALREADY_ASSIGNED",
+        "User is already assigned to this task",
+      );
     throw error;
   }
   // 5. Send emails only after the transaction commits.
   await sendNotificationEmails(notificationIds);
-  
+
   // 6. Return the updated task
   const updatedTask = await prisma.task.findUniqueOrThrow({
     where: { id: taskId },
@@ -525,10 +551,7 @@ export const assignTask = async (
   return presentTask(updatedTask);
 };
 
-export const unassignTask = async (
-  taskId: string,
-  userId: string,
-) => {
+export const unassignTask = async (taskId: string, userId: string) => {
   // 1. Check whether the task exists
   const task = await prisma.task.findUnique({
     where: { id: taskId },
@@ -543,10 +566,7 @@ export const unassignTask = async (
   }
 
   if (task.archivedAt !== null) {
-    throw conflict(
-      "TASK_ARCHIVED",
-      "Archived task cannot be modified",
-    );
+    throw conflict("TASK_ARCHIVED", "Archived task cannot be modified");
   }
 
   // 2. Check whether this assignment exists
@@ -581,4 +601,209 @@ export const unassignTask = async (
   });
 
   return presentTask(updatedTask);
+};
+
+export const moveTask = async (
+  taskId: string,
+  actorId: string,
+  data: MoveTaskInput,
+) => {
+  const beforeId = data.beforeId ?? null;
+  const afterId = data.afterId ?? null;
+
+  // 1. Reject invalid neighbour combinations.
+  if (
+    beforeId === taskId ||
+    afterId === taskId ||
+    (beforeId !== null && beforeId === afterId)
+  ) {
+    throw badRequest("INVALID_POSITION", "Invalid task neighbours");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    // 2. Find the task to obtain its project.
+    const initialTask = await tx.task.findUnique({
+      where: { id: taskId },
+      select: { projectId: true },
+    });
+
+    if (!initialTask) {
+      throw notFound("TASK_NOT_FOUND", "Task not found");
+    }
+
+    // 3. Serialize task-ordering operations in this project.
+    await tx.$queryRaw`
+  WITH lock_result AS MATERIALIZED (
+    SELECT pg_advisory_xact_lock(
+      hashtext('task-move'),
+      hashtext(${initialTask.projectId})
+    )
+  )
+  SELECT 1 AS locked
+  FROM lock_result
+`;
+
+    const task = await lockTask(tx, taskId);
+
+    // 4. Archived tasks cannot be moved.
+    if (task.archivedAt !== null) {
+      throw conflict("TASK_ARCHIVED", "Archived tasks cannot be moved");
+    }
+
+    // 5. Find the destination column.
+    const targetColumn = await tx.column.findUnique({
+      where: { id: data.columnId },
+      select: {
+        id: true,
+        projectId: true,
+        isDone: true,
+      },
+    });
+
+    if (!targetColumn) {
+      throw notFound("COLUMN_NOT_FOUND", "Column not found");
+    }
+
+    // 6. A task cannot move to another project.
+    if (targetColumn.projectId !== task.projectId) {
+      throw badRequest(
+        "INVALID_COLUMN",
+        "The target column belongs to another project",
+      );
+    }
+
+    // 7. Find the requested neighbours.
+    const neighbourIds = [beforeId, afterId].filter(
+      (id): id is string => id !== null,
+    );
+
+    const neighbours = await tx.task.findMany({
+      where: {
+        id: { in: neighbourIds },
+        columnId: targetColumn.id,
+        archivedAt: null,
+      },
+      select: {
+        id: true,
+        position: true,
+      },
+    });
+
+    const beforeTask = beforeId
+      ? neighbours.find((item) => item.id === beforeId)
+      : null;
+
+    const afterTask = afterId
+      ? neighbours.find((item) => item.id === afterId)
+      : null;
+
+    // Both neighbours must belong to the destination column.
+    if ((beforeId && !beforeTask) || (afterId && !afterTask)) {
+      throw badRequest(
+        "INVALID_POSITION",
+        "Task neighbours must belong to the destination column",
+      );
+    }
+
+    // 8. The previous task must sort before the next task.
+    if (beforeTask && afterTask && beforeTask.position >= afterTask.position) {
+      throw badRequest(
+        "INVALID_POSITION",
+        "Task neighbours are in the wrong order",
+      );
+    }
+
+    // 9. Make sure the supplied neighbours describe an actual insertion point.
+    if (beforeTask && afterTask) {
+      const interveningTask = await tx.task.findFirst({
+        where: {
+          columnId: targetColumn.id,
+          archivedAt: null,
+          id: { not: taskId },
+          position: {
+            gt: beforeTask.position,
+            lt: afterTask.position,
+          },
+        },
+        select: { id: true },
+      });
+
+      if (interveningTask) {
+        throw conflict(
+          "INVALID_POSITION",
+          "The requested insertion position is no longer valid",
+        );
+      }
+    }
+
+    if (afterTask && !beforeTask) {
+      const earlierTask = await tx.task.findFirst({
+        where: {
+          columnId: targetColumn.id,
+          archivedAt: null,
+          id: { not: taskId },
+          position: { lt: afterTask.position },
+        },
+        select: { id: true },
+      });
+
+      if (earlierTask) {
+        throw conflict(
+          "INVALID_POSITION",
+          "The requested insertion position is no longer valid",
+        );
+      }
+    }
+
+    if (beforeTask && !afterTask) {
+      const laterTask = await tx.task.findFirst({
+        where: {
+          columnId: targetColumn.id,
+          archivedAt: null,
+          id: { not: taskId },
+          position: { gt: beforeTask.position },
+        },
+        select: { id: true },
+      });
+
+      if (laterTask) {
+        throw conflict(
+          "INVALID_POSITION",
+          "The requested insertion position is no longer valid",
+        );
+      }
+    }
+
+    // 10. Generate a position between the two neighbours.
+    const newPosition = generateKeyBetween(
+      beforeTask?.position ?? null,
+      afterTask?.position ?? null,
+    );
+
+    // 11. Calculate completion fields.
+    const completedAt = targetColumn.isDone
+      ? (task.completedAt ?? new Date())
+      : null;
+
+    const completedById = targetColumn.isDone
+      ? task.completedAt
+        ? task.completedById
+        : actorId
+      : null;
+
+    // 12. Update exactly one task row.
+    const updatedTask = await tx.task.update({
+      where: { id: taskId },
+      data: {
+        columnId: targetColumn.id,
+        position: newPosition,
+        completedAt,
+        completedById,
+      },
+    });
+
+    // 13. Record the activity here.
+
+    return updatedTask;
+  });
 };
