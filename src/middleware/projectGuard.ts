@@ -1,6 +1,6 @@
 import { RequestHandler } from "express";
 import { prisma } from "../services/database";
-import { Access } from "../utils/projectAccess";
+import { Access, seesAllProjects } from "../utils/projectAccess";
 import { conflict, forbidden, notFound } from "../errors/httpError";
 import { userIdOf } from "../utils/locals";
 
@@ -66,6 +66,7 @@ const checkProjectAccess = async (
   }
 
   const workspaceRole = workspaceMember.role;
+
   // 3. Reject writes to archived projects.
   const allowedOnArchivedProject = ["read", "unarchive", "delete"].includes(
     permission,
@@ -89,32 +90,37 @@ const checkProjectAccess = async (
     projectRole: projectMember?.role ?? null,
   };
 
+  // Make the access(workspace role, project role) available to controllers and services.
   res.locals.projectAccess = access;
 
-  const isWorkspaceAdmin =
-    workspaceRole === "OWNER" || workspaceRole === "ADMIN";
   // 5. Workspace owners/admins have full project access
-  if (isWorkspaceAdmin) {
-    return;
+  if (seesAllProjects(access)) {
+    return
   }
-  // 6. Only workspace owners/admins can delete or restore
+
+  // 6. Workspace viewers are read-only
+  if (workspaceRole === "VIEWER" && permission !== "read") {
+    throw forbidden("You have read-only access to this workspace");
+  }
+
+  // 7. Only workspace owners/admins can delete or restore
   if (permission === "delete" || permission === "unarchive") {
     throw forbidden("You don't have permission to perform this action");
   }
 
-  // 7. Other users must be project members
+  // 8. Other users must be project members
   if (!projectMember) {
     throw forbidden("You are not a member of this project");
   }
-  // 8. Viewer can read only, and cannot edit or archive
+
+  // 9. Project viewers can only read
   if (
     projectMember.role === "VIEWER" &&
-    (permission === "edit" || permission === "archive")
+    (permission !== "read")
   ) {
     throw forbidden("You have read-only access to this project");
   }
 };
-
 
 export const requireProjectAccess = (
   permission: Permission,

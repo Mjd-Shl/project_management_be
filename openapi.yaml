@@ -2315,7 +2315,7 @@ paths:
         required: true
         schema:
           type: string
-    patch:
+    post:
       summary: Move a task to another column or position
       operationId: moveTask
       requestBody:
@@ -2325,8 +2325,9 @@ paths:
             schema:
               $ref: '#/components/schemas/MoveTaskRequest'
             example:
-              columnId: cmhcolumn456
-              position: a1
+              columnId: cmhcolumn123
+              beforeId: cmhtask123
+              afterId: cmhtask456
       responses:
         '200':
           description: Task moved successfully
@@ -2342,7 +2343,7 @@ paths:
                 data:
                   id: cmhtask123
                   projectId: cmhproject123
-                  columnId: cmhcolumn456
+                  columnId: cmhcolumn123
                   title: Implement login page
                   description: Create the login interface
                   assignees:
@@ -4013,16 +4014,25 @@ components:
 
     MoveTaskRequest:
       type: object
-      required: [columnId, position]
+      required:
+        - columnId
       properties:
         columnId:
           type: string
-          example: cmhcolumn456
-        position:
+          description: Destination column ID
+        beforeId:
           type: string
-          description: Fractional-index key used to order tasks within a column.
-          example: a1v
-
+          nullable: true
+          description: Task immediately before the new position
+        afterId:
+          type: string
+          nullable: true
+          description: Task immediately after the new position  
+      example: 
+        columnId: cmhcolumn123
+        beforeId: cmhtask123
+        afterId: cmhtask456   
+    
     Label:
       type: object
       required: [id, workspaceId, color, name]

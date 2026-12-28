@@ -4,6 +4,7 @@ import { validate } from "../middleware/validate";
 import {
   addTaskSchema,
   listTasksQuery,
+  moveTaskSchema,
   projectTasksParamsSchema,
   taskAssigneeParamsSchema,
   taskIdParamsSchema,
@@ -22,6 +23,7 @@ import {
   getAllTasks,
   getTaskById,
   getTaskByReference,
+  moveTask,
   restoreTask,
   unassignTask,
   updateTask,
@@ -110,6 +112,16 @@ router.delete(
   validate(taskAssigneeParamsSchema, "params"),
   requireTaskProjectAccess("edit"),
   unassignTask,
+);
+
+// Move task
+router.post(
+  "/tasks/:taskId/move",
+  authenticate,
+  validate(taskIdParamsSchema, "params"),
+  requireTaskProjectAccess("edit"),
+  validate(moveTaskSchema, "body"),
+  moveTask,
 );
 
 export default router;
