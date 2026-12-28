@@ -45,7 +45,7 @@ router.delete(
 router.patch(
   "/projects/:projectId/members/:userId",
   authenticate,
-  validate(projectParamsSchema, "params"),
+  validate(projectMemberParamsSchema, "params"),
   validate(updateMemberRoleSchema, "body"),
   requireProjectAccess("edit"),
   updateMemberRole,
