@@ -6,7 +6,7 @@ export function at<T>(arr: readonly T[], i: number): T {
 }
 
 /*
-  Compare fractional-index keys byte by byte (plain `<`), the way the library defines "smaller". 
+  Compare fractional-index keys byte by byte (plain `<`), the way the library defines "smaller".
   Sorting in JavaScript keeps the order right even if a DB column lacks COLLATE "C".
 */
 export function byPosition(

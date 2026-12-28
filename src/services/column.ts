@@ -124,7 +124,7 @@ export const deleteColumn = async (
             "Cannot delete a column that contains tasks",
           );
         }
-        
+
         const tasks = await tx.task.findMany({
           where: { columnId },
           select: { id: true, position: true },

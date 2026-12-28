@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "test": "NODE_ENV=test node --import tsx --test \"test/**/*.test.ts\"",
     "dev": "tsx watch src/server.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

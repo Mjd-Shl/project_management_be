@@ -1,4 +1,4 @@
-import 'dotenv/config'; 
+import 'dotenv/config';
 
 export function assertNotProduction(scriptName: string): void {
   const env = (process.env.NODE_ENV ?? '').trim().toLowerCase();

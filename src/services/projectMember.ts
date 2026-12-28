@@ -7,7 +7,7 @@ import {
 } from "../errors/httpError";
 import type { ProjectSummary } from "../utils/locals";
 import { Access } from "../utils/projectAccess";
-import type { AddMemberInput } from "../validators/member";
+import type { AddMemberInput } from "../validators/projectMember";
 import { prisma } from "./database";
 
 const memberSelect = {
