@@ -38,7 +38,7 @@ export const createChecklistItem: RequestHandler<TaskParams> = async (
     const taskId = req.params.taskId;
 
     const item = await checklistServices.createChecklistItem(
-      taskId, 
+      taskId,
       res.locals.validated as CreateChecklistItemInput
     );
 
@@ -57,7 +57,7 @@ export const updateChecklistItem: RequestHandler<ItemParams> = async (
     const itemId = req.params.itemId;
 
     const item = await checklistServices.updateChecklistItem(
-      itemId, 
+      itemId,
       res.locals.validated as UpdateChecklistItemInput
     );
 

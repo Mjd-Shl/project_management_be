@@ -10,7 +10,7 @@ import { ensureTaskNotArchived } from "../utils/ensureTaskNotArchived";
 const getChecklistItem = async (id: string) => {
   const item = await prisma.checklistItem.findUnique({
     where: { id: id },
-    select: { 
+    select: {
       id: true,
       taskId: true,
     },
@@ -19,7 +19,7 @@ const getChecklistItem = async (id: string) => {
   if (!item) {
     throw notFound("CHECKLIST_ITEM_NOT_FOUND", "Checklist item not found");
   }
-  
+
   const taskId = item.taskId;
 
   await ensureTaskNotArchived(taskId);
@@ -83,7 +83,7 @@ export const updateChecklistItem = async (
 
 export const deleteChecklistItem = async (itemId: string) => {
   await getChecklistItem(itemId);
-  
+
   return await prisma.checklistItem.delete({
     where: { id: itemId },
   });

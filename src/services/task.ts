@@ -490,7 +490,7 @@ export const assignTask = async (
     );
   }
 
-  // 4. Create the assignment 
+  // 4. Create the assignment
   let notificationIds: (string | null)[];
   try {
     notificationIds = await prisma.$transaction(async (tx) => {
@@ -515,7 +515,7 @@ export const assignTask = async (
   }
   // 5. Send emails only after the transaction commits.
   await sendNotificationEmails(notificationIds);
-  
+
   // 6. Return the updated task
   const updatedTask = await prisma.task.findUniqueOrThrow({
     where: { id: taskId },

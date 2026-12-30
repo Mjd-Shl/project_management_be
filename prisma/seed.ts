@@ -221,7 +221,7 @@ const passwordHash = await argon2.hash('password123');  const mk = (email: strin
     ] as [string, string][]).map(([name, color]) => prisma.label.create({ data: { workspaceId: side.id, name, color } })),
   );
 
-  
+
   await prisma.invitation.create({
     data: {
       workspaceId: acme.id,

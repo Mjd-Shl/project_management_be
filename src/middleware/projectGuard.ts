@@ -12,7 +12,7 @@ type TaskParams = {
   taskId: string;
 };
 
-type ItemParams = { 
+type ItemParams = {
   itemId: string;
   taskId: string;
 };

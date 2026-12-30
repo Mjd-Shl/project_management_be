@@ -97,7 +97,7 @@ export const updateLabel = async (labelId: string, data: UpdateLabelInput) => {
 
 export const deleteLabel = async (labelId: string) => {
   const label = await prisma.label.findUnique({
-    where: { 
+    where: {
       id: labelId
     },
   });
@@ -116,23 +116,23 @@ export const attachLabelToTask = async (taskId: string, labelId: string) => {
   const [task, label] = await prisma.$transaction([
     prisma.task.findUnique({
       where: { id: taskId },
-      select: { 
-        id: true, 
+      select: {
+        id: true,
         archivedAt: true,
-        project: { 
-          select: { 
-            workspaceId: true 
-          } 
-        } 
+        project: {
+          select: {
+            workspaceId: true
+          }
+        }
       },
     }),
     prisma.label.findUnique({
-      where: { 
-        id: labelId 
+      where: {
+        id: labelId
       },
-      select: { 
-        id: true, 
-        workspaceId: true 
+      select: {
+        id: true,
+        workspaceId: true
       },
     }),
   ]);
@@ -140,7 +140,7 @@ export const attachLabelToTask = async (taskId: string, labelId: string) => {
   if (!task) {
     throw notFound("TASK_NOT_FOUND", "Task not found");
   }
-  
+
   if (task.archivedAt !== null) {
     throw conflict("TASK_ARCHIVED", "Archived task cannot be modified");
   }

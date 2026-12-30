@@ -13,10 +13,7 @@ import {
   notifyTaskComment,
   notifyTaskMentions,
 } from "../src/services/taskNotifications";
-import {
-  setTestMailSender,
-  type EmailMessage,
-} from "../src/services/mail";
+import { setTestMailSender, type EmailMessage } from "../src/services/mail";
 
 assertNotProduction("taskNotifications.test.ts");
 
@@ -89,10 +86,7 @@ before(async () => {
       position: "a0",
       creatorId: ownerId,
       assignees: {
-        create: [
-          { userId: ownerId },
-          { userId: memberId },
-        ],
+        create: [{ userId: ownerId }, { userId: memberId }],
       },
     },
   });
@@ -131,12 +125,12 @@ after(async () => {
 describe("Task notification integration helpers", () => {
   it("notifies newly assigned users except the actor", async () => {
     const ids = await prisma.$transaction(async (tx) => {
-      const result = await notifyTaskAssignments(
-        tx,
-        taskId,
+      const result = await notifyTaskAssignments(tx, taskId, ownerId, [
         ownerId,
-        [ownerId, memberId, memberId, otherId],
-      );
+        memberId,
+        memberId,
+        otherId,
+      ]);
 
       assert.equal(emails.length, 0);
 
@@ -200,11 +194,11 @@ describe("Task notification integration helpers", () => {
         },
       });
 
-      const ids = await notifyTaskMentions(
-        tx,
-        comment.id,
-        [ownerId, otherId, otherId],
-      );
+      const ids = await notifyTaskMentions(tx, comment.id, [
+        ownerId,
+        otherId,
+        otherId,
+      ]);
 
       assert.equal(emails.length, 0);
 
@@ -222,4 +216,39 @@ describe("Task notification integration helpers", () => {
     assert.equal(notifications[0]?.commentId, result.commentId);
     assert.equal(emails.length, 1);
   });
+});
+
+it("does not create duplicate mention notifications for the same user and comment", async () => {
+  const result = await prisma.$transaction(async (tx) => {
+    const comment = await tx.comment.create({
+      data: {
+        taskId,
+        authorId: ownerId,
+        body: "Test duplicate mentions",
+        mentions: {
+          create: [{ mentionedUserId: memberId }],
+        },
+      },
+    });
+
+    const firstIds = await notifyTaskMentions(tx, comment.id, [memberId]);
+
+    const secondIds = await notifyTaskMentions(tx, comment.id, [memberId]);
+
+    return { firstIds, secondIds, commentId: comment.id };
+  });
+
+  assert.equal(result.firstIds.filter(Boolean).length, 1);
+  assert.equal(result.secondIds.filter(Boolean).length, 0);
+
+  const notifications = await prisma.notification.findMany({
+    where: {
+      projectId,
+      type: "MENTIONED",
+      commentId: result.commentId,
+      recipientId: memberId,
+    },
+  });
+
+  assert.equal(notifications.length, 1);
 });

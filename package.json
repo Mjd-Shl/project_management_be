@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "test": "cross-env NODE_ENV=test node --import tsx --test \"test/**/*.test.ts\"",
     "dev": "tsx watch src/server.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -54,6 +54,7 @@
     "@types/node": "^24.19.3",
     "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
+    "cross-env": "^10.1.0",
     "eslint": "^9.39.5",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",

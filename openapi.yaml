@@ -1029,7 +1029,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  
+
   /workspaces/{workspaceId}/labels:
     parameters:
       - name: workspaceId
@@ -1114,7 +1114,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  
+
   /workspaces/{workspaceId}/projects:
     parameters:
       - name: workspaceId
@@ -1373,7 +1373,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  
+
   /projects/{projectId}/restore:
     parameters:
       - name: projectId
@@ -1416,7 +1416,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  
+
   /projects/{projectId}/members:
     parameters:
       - name: projectId
@@ -1425,6 +1425,7 @@ paths:
         schema:
           type: string
     get:
+      operationId: getProjectMembers
       summary: Get project members
       description: Returns all members belonging to a project.
       responses:
@@ -1489,7 +1490,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  
+
   /projects/{projectId}/members/{userId}:
     parameters:
       - name: projectId
@@ -1501,8 +1502,9 @@ paths:
         in: path
         required: true
         schema:
-          type: string 
+          type: string
     patch:
+      operationId: updateProjectMemberRole
       summary: Update a project member's role
       description: Changes the role of an existing project member.
       requestBody:
@@ -1536,6 +1538,7 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
     delete:
+      operationId: removeProjectMember
       summary: Remove a member from a project
       description: Removes an existing member from the project.
       responses:
@@ -2006,7 +2009,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  
+
   /tasks/{taskId}:
     parameters:
       - name: taskId
@@ -2158,12 +2161,26 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: '#/components/schemas/TaskResponseWrapper'
+                    $ref: '#/components/schemas/TaskResponse'
                 example:
                   data:
                     id: cmhtask123
+                    projectId: cmhproject123
+                    columnId: cmhcolumn123
+                    number: 18
                     reference: WEB-18
-                    archivedAt: "2026-11-27"   
+                    title: Implement login page
+                    description: Create the login interface
+                    priority: HIGH
+                    position: a1V
+                    archivedAt: "2026-11-27T10:00:00Z"
+                    completedAt: null
+                    completedById: null
+                    creatorId: cmhuser123
+                    assigneeIds:
+                      - cmhuser123
+                    createdAt: "2026-11-27T09:00:00Z"
+                    updatedAt: "2026-11-27T10:00:00Z"
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2193,12 +2210,26 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: '#/components/schemas/TaskResponseWrapper'
+                    $ref: '#/components/schemas/TaskResponse'
               example:
                 data:
                   id: cmhtask123
+                  projectId: cmhproject123
+                  columnId: cmhcolumn123
+                  number: 18
                   reference: WEB-18
+                  title: Implement login page
+                  description: Create the login interface
+                  priority: HIGH
+                  position: a1V
                   archivedAt: null
+                  completedAt: null
+                  completedById: null
+                  creatorId: cmhuser123
+                  assigneeIds:
+                    - cmhuser123
+                  createdAt: "2026-11-27T09:00:00Z"
+                  updatedAt: "2026-11-27T10:00:00Z"
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2207,7 +2238,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  
+
   /tasks/{taskId}/assignees/{userId}:
     parameters:
       - name: taskId
@@ -2234,7 +2265,7 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: '#/components/schemas/TaskResponseWrapper'
+                    $ref: '#/components/schemas/TaskResponse'
               example:
                 data:
                   id: cmhtask123
@@ -2250,7 +2281,7 @@ paths:
                   completedAt: null
                   completedById: null
                   creatorId: cmhuser123
-                  assigneeIds: 
+                  assigneeIds:
                     - cmhuser123
                     - cmhuser456
                   createdAt: '2026-11-27T10:00:00Z'
@@ -2279,7 +2310,7 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: '#/components/schemas/TaskResponseWrapper'
+                    $ref: '#/components/schemas/TaskResponse'
               example:
                 data:
                   id: cmhtask123
@@ -2295,10 +2326,10 @@ paths:
                   completedAt: null
                   completedById: null
                   creatorId: cmhuser123
-                  assigneeIds: 
+                  assigneeIds:
                     - cmhuser123
                   createdAt: '2026-11-27T10:00:00Z'
-                  updatedAt: '2026-11-27T10:00:00Z'                 
+                  updatedAt: '2026-11-27T10:00:00Z'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2306,8 +2337,8 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'  
-  
+          $ref: '#/components/responses/Conflict'
+
   /tasks/{taskId}/move:
     parameters:
       - name: taskId
@@ -2638,7 +2669,7 @@ paths:
           in: path
           required: true
           schema:
-            type: string    
+            type: string
     post:
       summary: Attach a label to a task
       operationId: attachLabelToTask
@@ -2770,6 +2801,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Cannot create a comment in an archived project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /comments/{commentId}:
     parameters:
@@ -2816,6 +2853,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Cannot update a comment in an archived project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
     delete:
       summary: Delete a comment
@@ -2831,6 +2874,7 @@ paths:
                 properties:
                   data:
                     type: object
+                    required: [message]
                     properties:
                       message:
                         type: string
@@ -2843,6 +2887,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Cannot delete a comment in an archived project
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /projects/{projectId}/budget:
     parameters:
@@ -3498,7 +3548,7 @@ components:
           type: string
           format: date-time
           example: '2026-11-27T10:00:00Z'
-   
+
     ProjectMember:
       type: object
       properties:
@@ -3520,8 +3570,9 @@ components:
               type: string
               example: John Doe
             avatarUrl:
-              type: string
-              nullable: true
+              type:
+                - string
+                - 'null'
               example: https://example.com/avatar.png
 
     AddProjectMemberRequest:
@@ -3671,8 +3722,9 @@ components:
           type: string
           example: Implement login page
         description:
-          type: string
-          nullable: true
+          type:
+           - string
+           - "null"
           example: Create the login interface
         priority:
           type: string
@@ -3686,22 +3738,26 @@ components:
           type: string
           example: a1V
         archivedAt:
-          type: string
+          type:
+           - string
+           - "null"
           format: date-time
-          nullable: true
           example: null
         completedAt:
-          type: string
+          type:
+           - string
+           - "null"
           format: date-time
-          nullable: true
           example: null
         completedById:
-          type: string
-          nullable: true
+          type:
+           - string
+           - "null"
           example: null
         creatorId:
-          type: string
-          nullable: true
+          type:
+           - string
+           - "null"
           example: cmhuser123
         assigneeIds:
           type: array
@@ -3717,12 +3773,6 @@ components:
           type: string
           format: date-time
           example: "2026-11-27T10:00:00Z"
-
-    TaskResponseWrapper:
-      type: object
-      properties: 
-        data:
-          $ref: "#/components/schemas/TaskResponse"
 
     Workspace:
       type: object
@@ -4053,7 +4103,7 @@ components:
           type: string
           pattern: '^#[0-9A-Fa-f]{6}$'
           example: '#FF0000'
-    
+
     UpdateLabelRequest:
       type: object
       minProperties: 1
@@ -4086,7 +4136,7 @@ components:
 
     TaskLabelResponse:
       type: object
-      required: [taskId, labelId, label]        
+      required: [taskId, labelId, label]
       properties:
         taskId:
           type: string
@@ -4094,7 +4144,7 @@ components:
           type: string
         label:
           $ref: "#/components/schemas/Label"
-      
+
     ChecklistItem:
       type: object
       required: [id, taskId, content, isChecked, position, createdAt, updatedAt]
@@ -4201,6 +4251,8 @@ components:
         body:
           type: string
           minLength: 1
+          maxLength: 5000
+          description: "Comment text. Mentions use the format @[Name](userId), where Name is the displayed name and userId is the mentioned user's ID."
           example: The login form is ready for review.
 
     UpdateCommentRequest:
@@ -4210,6 +4262,8 @@ components:
         body:
           type: string
           minLength: 1
+          maxLength: 5000
+          description: "Comment text. Mentions use the format @[Name](userId), where Name is the displayed name and userId is the mentioned user's ID."
           example: Updated comment text.
 
     Budget:
@@ -4370,7 +4424,7 @@ components:
           example: 150
         totalPages:
           type: integer
-          example: 8 
+          example: 8
 
     ErrorResponse:
       type: object

@@ -259,7 +259,7 @@ export const unarchiveProject = async (projectId: string, access: Access) => {
     where: { id: projectId },
     select: projectSelect,
   });
-  
+
   if (!project.archivedAt) {
     throw conflict("PROJECT_NOT_ARCHIVED","Project is not archived",);
   }
@@ -272,5 +272,5 @@ export const unarchiveProject = async (projectId: string, access: Access) => {
 };
 
 export const deleteProject = async (projectId: string) => {
-  return await prisma.project.delete({ where: { id: projectId } });  
+  return await prisma.project.delete({ where: { id: projectId } });
 };

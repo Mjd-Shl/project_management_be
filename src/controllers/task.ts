@@ -170,15 +170,15 @@ export const restoreTask: RequestHandler<TaskParams> = async (
 };
 
 export const assignTask: RequestHandler<TaskAssigneeParams> = async (
-  req, 
-  res, 
+  req,
+  res,
   next
 ) => {
     try {
       const { taskId, userId } = req.params;
       const task = await taskServices.assignTask(taskId, userId, userIdOf(res));
 
-      res.status(200).json({ 
+      res.status(200).json({
         data: task
       });
     } catch (error) {
@@ -187,15 +187,15 @@ export const assignTask: RequestHandler<TaskAssigneeParams> = async (
 };
 
 export const unassignTask: RequestHandler<TaskAssigneeParams> = async (
-  req, 
-  res, 
+  req,
+  res,
   next
 ) => {
     try {
       const { taskId, userId } = req.params;
       const task = await taskServices.unassignTask(taskId, userId);
 
-      res.status(200).json({ 
+      res.status(200).json({
         data: task
       });
     } catch (error) {
